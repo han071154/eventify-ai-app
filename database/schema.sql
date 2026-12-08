@@ -1,0 +1,133 @@
+-- ============================================================================
+-- Eventify AI - PostgreSQL Schema for Supabase
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- 1. Bảng người dùng (Admin & Customer)
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    full_name VARCHAR(120) NOT NULL,
+    email VARCHAR(150) UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    phone VARCHAR(20),
+    role VARCHAR(20) NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
+    avatar_url TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2. Bảng gói sự kiện mẫu
+CREATE TABLE IF NOT EXISTS event_packages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(150) NOT NULL,
+    category VARCHAR(80) NOT NULL,
+    description TEXT,
+    base_price NUMERIC(14, 0) NOT NULL CHECK (base_price >= 0),
+    image_url TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. Bảng hạng mục dịch vụ lẻ
+CREATE TABLE IF NOT EXISTS service_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(150) NOT NULL,
+    category VARCHAR(80) NOT NULL,
+    description TEXT,
+    unit_price NUMERIC(14, 0) NOT NULL CHECK (unit_price >= 0),
+    unit VARCHAR(40) NOT NULL DEFAULT 'gói',
+    image_url TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 4. Bảng liên kết gói sự kiện và các hạng mục mặc định
+CREATE TABLE IF NOT EXISTS package_items (
+    package_id UUID NOT NULL REFERENCES event_packages(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL REFERENCES service_items(id) ON DELETE CASCADE,
+    quantity INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    PRIMARY KEY (package_id, item_id)
+);
+
+-- 5. Bảng đơn đặt dịch vụ
+CREATE TABLE IF NOT EXISTS orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_code BIGINT UNIQUE NOT NULL,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    package_id UUID REFERENCES event_packages(id) ON DELETE SET NULL,
+    event_date DATE NOT NULL,
+    event_time VARCHAR(20) DEFAULT '18:00',
+    event_location TEXT NOT NULL,
+    guest_count INT NOT NULL DEFAULT 50 CHECK (guest_count > 0),
+    notes TEXT,
+    total_amount NUMERIC(14, 0) NOT NULL CHECK (total_amount >= 0),
+    payment_type VARCHAR(20) NOT NULL DEFAULT 'full_100' CHECK (payment_type IN ('deposit_30', 'full_100')),
+    paid_amount NUMERIC(14, 0) NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
+    status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'cancelled', 'completed')),
+    qr_code TEXT,
+    checkout_url TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 6. Bảng chi tiết hạng mục trong đơn hàng (snapshot giá tại thời điểm đặt)
+CREATE TABLE IF NOT EXISTS order_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    item_id UUID REFERENCES service_items(id) ON DELETE SET NULL,
+    item_name VARCHAR(150) NOT NULL,
+    quantity INT NOT NULL DEFAULT 1 CHECK (quantity > 0),
+    unit_price NUMERIC(14, 0) NOT NULL CHECK (unit_price >= 0)
+);
+
+-- Indexes tối ưu truy vấn
+CREATE INDEX IF NOT EXISTS idx_packages_category ON event_packages(category);
+CREATE INDEX IF NOT EXISTS idx_items_category ON service_items(category);
+CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_orders_order_code ON orders(order_code);
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items(order_id);
+
+-- ============================================================================
+-- Seed Data mẫu
+-- ============================================================================
+
+INSERT INTO service_items (id, name, category, description, unit_price, unit) VALUES
+('11111111-1111-1111-1111-111111111101', 'Âm thanh & Ánh sáng Pro', 'Âm thanh', 'Hệ thống loa công suất lớn, đèn moving head và kỹ thuật viên trực suốt sự kiện', 4500000, 'bộ'),
+('11111111-1111-1111-1111-111111111102', 'Backdrop & Cổng hoa nghệ thuật', 'Trang trí', 'Thiết kế 3D theo chủ đề, in ấn và thi công hoàn thiện tại địa điểm', 3800000, 'bộ'),
+('11111111-1111-1111-1111-111111111103', 'MC Song ngữ chuyên nghiệp', 'Nhân sự', 'MC dẫn chương trình linh hoạt, hoạt náo và điều phối timeline', 3000000, 'buổi'),
+('11111111-1111-1111-1111-111111111104', 'Chụp ảnh & Quay phim Highlight', 'Media', '2 thợ ảnh + 1 quay phim dựng clip highlight 3 phút giao trong 48h', 5500000, 'gói'),
+('11111111-1111-1111-1111-111111111105', 'Tiệc trà Teabreak cao cấp', 'Ẩm thực', 'Bánh ngọt, trái cây theo mùa, trà và cà phê phục vụ tận nơi', 120000, 'khách'),
+('11111111-1111-1111-1111-111111111106', 'Màn hình LED P3 indoor (12m2)', 'Thiết bị', 'Màn hình LED độ phân giải cao kèm bộ xử lý hình ảnh', 6500000, 'ngày'),
+('11111111-1111-1111-1111-111111111107', 'Bàn ghế Tiffany & Khăn phủ', 'Thiết bị', 'Bàn tròn/chữ nhật kèm 10 ghế Tiffany thắt nơ theo tone màu', 450000, 'bộ'),
+('11111111-1111-1111-1111-111111111108', 'Ban nhạc Acoustic 3 thành viên', 'Giải trí', 'Guitar, Cajon và Vocal biểu diễn 2 set (90 phút)', 4000000, 'show')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO event_packages (id, name, category, description, base_price, image_url) VALUES
+('22222222-2222-2222-2222-222222222201', 'Gói Sinh Nhật Lung Linh', 'Sinh nhật', 'Trọn gói trang trí backdrop, âm thanh vừa đủ và MC hoạt náo cho tiệc 30-50 khách', 8500000, 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=800'),
+('22222222-2222-2222-2222-222222222202', 'Gói Hội Thảo Doanh Nghiệp', 'Hội thảo', 'Setup chuyên nghiệp với màn hình LED, âm thanh hội nghị, teabreak và media ghi hình', 19500000, 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'),
+('22222222-2222-2222-2222-222222222203', 'Gói Tiệc Cưới Tinh Tế', 'Tiệc cưới', 'Không gian cưới lãng mạn với cổng hoa, âm thanh ánh sáng sân khấu, MC và quay chụp', 28000000, 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800'),
+('22222222-2222-2222-2222-222222222204', 'Gói Year End Party Bùng Nổ', 'Doanh nghiệp', 'Tiệc tất niên công ty sôi động với sân khấu LED, âm thanh Pro, ban nhạc Acoustic và media', 24000000, 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=800')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO package_items (package_id, item_id, quantity) VALUES
+('22222222-2222-2222-2222-222222222201', '11111111-1111-1111-1111-111111111102', 1),
+('22222222-2222-2222-2222-222222222201', '11111111-1111-1111-1111-111111111103', 1),
+('22222222-2222-2222-2222-222222222202', '11111111-1111-1111-1111-111111111101', 1),
+('22222222-2222-2222-2222-222222222202', '11111111-1111-1111-1111-111111111106', 1),
+('22222222-2222-2222-2222-222222222202', '11111111-1111-1111-1111-111111111104', 1),
+('22222222-2222-2222-2222-222222222203', '11111111-1111-1111-1111-111111111101', 1),
+('22222222-2222-2222-2222-222222222203', '11111111-1111-1111-1111-111111111102', 1),
+('22222222-2222-2222-2222-222222222203', '11111111-1111-1111-1111-111111111103', 1),
+('22222222-2222-2222-2222-222222222203', '11111111-1111-1111-1111-111111111104', 1),
+('22222222-2222-2222-2222-222222222204', '11111111-1111-1111-1111-111111111101', 1),
+('22222222-2222-2222-2222-222222222204', '11111111-1111-1111-1111-111111111106', 1),
+('22222222-2222-2222-2222-222222222204', '11111111-1111-1111-1111-111111111108', 1),
+('22222222-2222-2222-2222-222222222204', '11111111-1111-1111-1111-111111111104', 1)
+ON CONFLICT (package_id, item_id) DO NOTHING;
+
+-- Cấp quyền truy cập schema public cho các role API của Supabase
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;

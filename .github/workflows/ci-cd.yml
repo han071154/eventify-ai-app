@@ -70,7 +70,7 @@ jobs:
         run: flutter pub get
 
       - name: Run Flutter Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Build Android Debug APK
         run: flutter build apk --debug

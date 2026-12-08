@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/event_package_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../services/payment_service.dart';
 import '../../widgets/custom_button.dart';
 import '../checkout/customize_package_screen.dart';
 
@@ -18,6 +19,20 @@ class PackageDetailScreen extends StatefulWidget {
 
 class _PackageDetailScreenState extends State<PackageDetailScreen> {
   int _imageIndex = 0;
+  bool _isFavorite = false;
+
+  Future<void> _toggleFavorite() async {
+    try {
+      final result = await PaymentService().toggleFavorite(widget.package.id);
+      if (!mounted) return;
+      setState(() => _isFavorite = result);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result ? 'Đã lưu gói vào Yêu thích' : 'Đã bỏ khỏi Yêu thích'),
+        ),
+      );
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +45,18 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.package.name)),
+      appBar: AppBar(
+        title: Text(widget.package.name),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: _isFavorite ? Colors.red : null,
+            ),
+            onPressed: _toggleFavorite,
+          ),
+        ],
+      ),
       body: ListView(
         children: [
           Stack(
@@ -80,12 +106,15 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Chip(label: Text(widget.package.category)),
-                    const Row(
+                    Chip(label: Text('${widget.package.category} • ${widget.package.guestRange}')),
+                    Row(
                       children: [
-                        Icon(Icons.star, color: Colors.amber, size: 20),
-                        SizedBox(width: 4),
-                        Text('4.9 (128 đánh giá)', style: TextStyle(fontWeight: FontWeight.w600)),
+                        const Icon(Icons.star, color: Colors.amber, size: 20),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${widget.package.rating} (128 đánh giá)',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ],
                     ),
                   ],

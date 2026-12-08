@@ -71,6 +71,26 @@ class AiSuggestionResponse {
   }
 }
 
+class AiTimelineSlot {
+  final String time;
+  final String title;
+  final String description;
+
+  AiTimelineSlot({
+    required this.time,
+    required this.title,
+    required this.description,
+  });
+
+  factory AiTimelineSlot.fromJson(Map<String, dynamic> json) {
+    return AiTimelineSlot(
+      time: (json['time'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+    );
+  }
+}
+
 class AiService {
   final _dio = ApiClient.instance.dio;
 
@@ -89,5 +109,23 @@ class AiService {
       if (notes != null && notes.isNotEmpty) 'notes': notes,
     });
     return AiSuggestionResponse.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<List<AiTimelineSlot>> generateTimeline({
+    required String eventType,
+    required String packageName,
+    int guestCount = 50,
+    String style = 'Hiện đại',
+  }) async {
+    final res = await _dio.post(ApiConfig.aiTimeline, data: {
+      'eventType': eventType,
+      'packageName': packageName,
+      'guestCount': guestCount,
+      'style': style,
+    });
+    final raw = res.data['timeline'] as List<dynamic>? ?? [];
+    return raw
+        .map((e) => AiTimelineSlot.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 }

@@ -14,7 +14,7 @@ exports.suggestPackage = async (req, res, next) => {
     const [{ data: packages, error: pkgErr }, { data: items, error: itemErr }] = await Promise.all([
       supabase
         .from('event_packages')
-        .select('id, name, category, description, base_price, image_url')
+        .select('id, name, category, description, base_price, rating, guest_range, image_url')
         .eq('is_active', true),
       supabase
         .from('service_items')
@@ -91,7 +91,12 @@ Trả về JSON đúng cấu trúc sau (không thêm markdown):
 
         return {
           package: matchedPackage
-            ? { ...matchedPackage, base_price: Number(matchedPackage.base_price) }
+            ? {
+                ...matchedPackage,
+                base_price: Number(matchedPackage.base_price),
+                rating: Number(matchedPackage.rating || 4.9),
+                guest_range: matchedPackage.guest_range || '50–150 khách',
+              }
             : null,
           reason: rec.reason || '',
           extra_items: enrichedExtras,
@@ -103,6 +108,40 @@ Trả về JSON đúng cấu trúc sau (không thêm markdown):
     return res.json({
       recommendations,
       tips: Array.isArray(parsed.tips) ? parsed.tips : [],
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.generateTimeline = async (req, res, next) => {
+  try {
+    const { eventType, guestCount, style, packageName, startTime } = req.body;
+    const model = getGeminiModel();
+
+    const prompt = `
+Hãy lập kịch bản & timeline chi tiết theo từng khung giờ cho sự kiện sau:
+- Loại sự kiện: ${eventType || 'Sự kiện'}
+- Gói dịch vụ: ${packageName || 'Tiêu chuẩn'}
+- Số khách: ${guestCount || 50}
+- Phong cách: ${style || 'Hiện đại'}
+- Giờ bắt đầu: ${startTime || '18:00'}
+
+Trả về JSON đúng cấu trúc sau (5-7 mốc thời gian rõ ràng):
+{
+  "timeline": [
+    {
+      "time": "17:30 - 18:00",
+      "title": "Đón khách & Check-in",
+      "description": "Chụp ảnh tại backdrop, phục vụ tiệc trà nhẹ."
+    }
+  ]
+}
+`;
+    const result = await model.generateContent(prompt);
+    const parsed = JSON.parse(result.response.text());
+    return res.json({
+      timeline: Array.isArray(parsed.timeline) ? parsed.timeline : [],
     });
   } catch (err) {
     return next(err);

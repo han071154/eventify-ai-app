@@ -56,6 +56,23 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> loginWithGoogle() async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final res = await _authService.loginWithGoogle();
+      _user = res.user;
+      return true;
+    } catch (e) {
+      _error = ApiClient.extractErrorMessage(e);
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> register({
     required String fullName,
     required String email,

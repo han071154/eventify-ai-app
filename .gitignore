@@ -1,9 +1,20 @@
 # Node.js / Backend
 node_modules/
 backend/node_modules/
+.env
+*.env
+.env.*
+!.env.example
 backend/.env
 *.log
 npm-debug.log*
+
+# Android signing & Google/Firebase secrets
+*.jks
+*.keystore
+**/key.properties
+**/google-services.json
+**/GoogleService-Info.plist
 
 # Flutter / Frontend
 frontend/.dart_tool/

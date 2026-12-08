@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/package_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/payment_service.dart';
 import '../../widgets/custom_button.dart';
+import '../auth/login_screen.dart';
 import 'qr_payment_screen.dart';
 
 class CustomizePackageScreen extends StatefulWidget {
@@ -20,10 +22,14 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
   final _locationCtrl = TextEditingController();
   final _guestCtrl = TextEditingController(text: '50');
   final _notesCtrl = TextEditingController();
+  final _voucherCtrl = TextEditingController();
 
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 7));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 18, minute: 0);
-  String _paymentType = 'deposit_30'; // 'deposit_30' | 'full_100'
+  String _paymentType = 'deposit_30';
+  String? _appliedVoucherCode;
+  double _discountAmount = 0;
+  bool _isValidatingVoucher = false;
   bool _isSubmitting = false;
 
   @override
@@ -42,6 +48,7 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
     _locationCtrl.dispose();
     _guestCtrl.dispose();
     _notesCtrl.dispose();
+    _voucherCtrl.dispose();
     super.dispose();
   }
 
@@ -60,8 +67,47 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
     if (picked != null) setState(() => _selectedTime = picked);
   }
 
+  Future<void> _applyVoucher(double rawTotal) async {
+    final code = _voucherCtrl.text.trim();
+    if (code.isEmpty) return;
+    setState(() => _isValidatingVoucher = true);
+    try {
+      final res = await PaymentService().validateVoucher(code, rawTotal);
+      if (!mounted) return;
+      setState(() {
+        _appliedVoucherCode = res.voucher.code;
+        _discountAmount = res.discountAmount;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đã áp dụng mã ${res.voucher.code} (-${res.voucher.discountPercent}%)')),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _appliedVoucherCode = null;
+          _discountAmount = 0;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ApiClient.extractErrorMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isValidatingVoucher = false);
+    }
+  }
+
   Future<void> _createOrderAndPay() async {
     if (!_formKey.currentState!.validate()) return;
+
+    final auth = context.read<AuthProvider>();
+    if (!auth.isAuthenticated) {
+      final loggedIn = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen(popOnSuccess: true)),
+      );
+      if (loggedIn != true || !mounted) return;
+    }
+
     final cart = context.read<CartProvider>();
     if (cart.totalAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -83,6 +129,7 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
         eventLocation: _locationCtrl.text.trim(),
         guestCount: int.tryParse(_guestCtrl.text.trim()) ?? 50,
         paymentType: _paymentType,
+        voucherCode: _appliedVoucherCode,
         notes: _notesCtrl.text.trim(),
         items: cart.toOrderItemsPayload(),
       );
@@ -110,8 +157,8 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
     final cart = context.watch<CartProvider>();
     final pkgProvider = context.watch<PackageProvider>();
     final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: '₫');
-    final payableNow =
-        _paymentType == 'deposit_30' ? cart.totalAmount * 0.3 : cart.totalAmount;
+    final finalTotal = (cart.totalAmount - _discountAmount).clamp(0, double.infinity).toDouble();
+    final payableNow = _paymentType == 'deposit_30' ? finalTotal * 0.3 : finalTotal;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tùy chỉnh & Đặt dịch vụ')),
@@ -229,6 +276,42 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _voucherCtrl,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Mã giảm giá (VD: EVENTIFY10)',
+                      prefixIcon: Icon(Icons.confirmation_number_outlined),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: _isValidatingVoucher
+                      ? null
+                      : () => _applyVoucher(cart.totalAmount),
+                  child: _isValidatingVoucher
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Áp dụng'),
+                ),
+              ],
+            ),
+            if (_discountAmount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Giảm giá ($_appliedVoucherCode): -${currencyFormat.format(_discountAmount)}',
+                  style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w600),
+                ),
+              ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _notesCtrl,
               maxLines: 2,
@@ -285,7 +368,7 @@ class _CustomizePackageScreenState extends State<CustomizePackageScreen> {
                       ),
                       if (_paymentType == 'deposit_30')
                         Text(
-                          'Tổng gói: ${currencyFormat.format(cart.totalAmount)}',
+                          'Tổng sau giảm: ${currencyFormat.format(finalTotal)}',
                           style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                         ),
                     ],

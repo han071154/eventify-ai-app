@@ -5,6 +5,7 @@ class UserModel {
   final String? phone;
   final String role;
   final String? avatarUrl;
+  final bool isActive;
 
   UserModel({
     required this.id,
@@ -13,6 +14,7 @@ class UserModel {
     this.phone,
     required this.role,
     this.avatarUrl,
+    this.isActive = true,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +25,7 @@ class UserModel {
       phone: json['phone']?.toString(),
       role: (json['role'] ?? 'customer').toString(),
       avatarUrl: json['avatar_url']?.toString(),
+      isActive: json['is_active'] != false,
     );
   }
 
@@ -33,5 +36,6 @@ class UserModel {
         'phone': phone,
         'role': role,
         'avatar_url': avatarUrl,
+        'is_active': isActive,
       };
 }

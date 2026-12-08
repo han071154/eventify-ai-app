@@ -4,5 +4,6 @@ const aiController = require('../controllers/aiController');
 const authMiddleware = require('../middlewares/authMiddleware');
 
 router.post('/suggest', authMiddleware, aiController.suggestPackage);
+router.post('/timeline', authMiddleware, aiController.generateTimeline);
 
 module.exports = router;

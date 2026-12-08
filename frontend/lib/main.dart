@@ -4,8 +4,9 @@ import 'config/app_theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/package_provider.dart';
-import 'screens/auth/login_screen.dart';
+import 'screens/admin/admin_navigation.dart';
 import 'screens/home/home_screen.dart';
+import 'screens/staff/staff_navigation.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,19 +26,34 @@ class EventifyApp extends StatelessWidget {
       ],
       child: Consumer<AuthProvider>(
         builder: (context, auth, _) {
+          Widget homeWidget;
+          if (!auth.isInitialized) {
+            homeWidget = const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          } else if (!auth.isAuthenticated) {
+            // Mới vào app luôn thấy Trang chủ (Guest Mode), khi đặt hàng mới yêu cầu đăng nhập
+            homeWidget = const CustomerNavigation();
+          } else {
+            switch (auth.user?.role) {
+              case 'admin':
+                homeWidget = const AdminNavigation();
+                break;
+              case 'staff':
+                homeWidget = const StaffNavigation();
+                break;
+              default:
+                homeWidget = const CustomerNavigation();
+            }
+          }
+
           return MaterialApp(
             title: 'Eventify AI',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: auth.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-            home: !auth.isInitialized
-                ? const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  )
-                : auth.isAuthenticated
-                    ? const HomeScreen()
-                    : const LoginScreen(),
+            home: homeWidget,
           );
         },
       ),

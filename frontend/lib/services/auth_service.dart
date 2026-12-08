@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/user_model.dart';
@@ -6,6 +7,7 @@ import 'api_client.dart';
 
 class AuthService {
   final _dio = ApiClient.instance.dio;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
 
   Future<({String token, UserModel user})> login({
     required String email,
@@ -14,6 +16,24 @@ class AuthService {
     final res = await _dio.post(ApiConfig.login, data: {
       'email': email,
       'password': password,
+    });
+    final token = res.data['token'] as String;
+    final user = UserModel.fromJson(res.data['user'] as Map<String, dynamic>);
+    await _saveToken(token);
+    return (token: token, user: user);
+  }
+
+  Future<({String token, UserModel user})> loginWithGoogle() async {
+    final account = await _googleSignIn.signIn();
+    if (account == null) {
+      throw Exception('Bạn đã hủy đăng nhập Google.');
+    }
+    final auth = await account.authentication;
+    final res = await _dio.post(ApiConfig.googleLogin, data: {
+      'idToken': auth.idToken,
+      'email': account.email,
+      'full_name': account.displayName ?? account.email.split('@').first,
+      'avatar_url': account.photoUrl,
     });
     final token = res.data['token'] as String;
     final user = UserModel.fromJson(res.data['user'] as Map<String, dynamic>);
@@ -70,6 +90,9 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('jwt_token');
   }

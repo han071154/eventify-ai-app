@@ -1,0 +1,1 @@
+# eventify-ai-app

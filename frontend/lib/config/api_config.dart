@@ -23,12 +23,14 @@ class ApiConfig {
 
   // AI Suggest & Timeline
   static const String aiSuggest = '/ai/suggest';
-  static const String aiTimeline = '/ai/timeline';
+  static const String aiTimeline = '/ai/generate-timeline';
 
   // Orders, Vouchers, Reviews & Payments
   static const String orders = '/orders';
   static const String myOrders = '/orders/my';
   static const String staffAssigned = '/orders/staff/assigned';
+  static const String staffChecklistBase = '/staff/orders';
+  static const String adminStaffAvailability = '/admin/staff-availability';
   static const String allOrders = '/orders/all';
   static const String revenueStats = '/orders/stats/revenue';
   static const String activeVouchers = '/orders/vouchers/active';

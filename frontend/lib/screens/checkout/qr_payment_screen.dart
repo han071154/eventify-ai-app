@@ -3,15 +3,20 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../config/app_theme.dart';
+import '../../config/format_utils.dart';
+import '../../config/pdf_helper.dart';
+import '../../models/order_model.dart';
+import '../../services/api_client.dart';
 import '../../services/payment_service.dart';
 import '../../widgets/custom_button.dart';
 
 class QrPaymentScreen extends StatefulWidget {
   final QrPaymentResult payment;
+  final OrderModel? order;
 
-  const QrPaymentScreen({super.key, required this.payment});
+  const QrPaymentScreen({super.key, required this.payment, this.order});
 
   @override
   State<QrPaymentScreen> createState() => _QrPaymentScreenState();
@@ -24,13 +29,18 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
   Timer? _pollTimer;
   Timer? _countdownTimer;
   late String _status;
-  int _remainingSeconds = 15 * 60; // 15 phút
+  int _remainingSeconds = 15 * 60;
+  bool _isConfirming = false;
+
+  bool get _isFinalStage => widget.payment.stage == 'final';
+  bool get _isPaidSuccess =>
+      _isFinalStage ? _status == 'completed' : (_status == 'deposited' || _status == 'completed');
 
   @override
   void initState() {
     super.initState();
     _status = widget.payment.status;
-    if (_status != 'paid') {
+    if (!_isPaidSuccess) {
       _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) => _checkStatus());
       _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
@@ -57,11 +67,30 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
       if (latest != _status) {
         setState(() => _status = latest);
       }
-      if (latest == 'paid') {
+      if (_isPaidSuccess) {
         _pollTimer?.cancel();
         _countdownTimer?.cancel();
       }
     } catch (_) {}
+  }
+
+  Future<void> _confirmFinalDev() async {
+    setState(() => _isConfirming = true);
+    try {
+      await _paymentService.confirmFinalPayment(widget.payment.orderId);
+      if (!mounted) return;
+      setState(() => _status = 'completed');
+      _pollTimer?.cancel();
+      _countdownTimer?.cancel();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ApiClient.extractErrorMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isConfirming = false);
+    }
   }
 
   Future<void> _saveQrImage() async {
@@ -72,11 +101,10 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
       final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
-      final bytes = byteData.buffer.asUint8List();
       final file = File(
         '${Directory.systemTemp.path}/eventify_qr_${widget.payment.orderCode}.png',
       );
-      await file.writeAsBytes(bytes);
+      await file.writeAsBytes(byteData.buffer.asUint8List());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Đã lưu ảnh mã QR tại: ${file.path}')),
@@ -98,100 +126,107 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: '₫');
-    final isPaid = _status == 'paid';
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Thanh toán VietQR')),
+      appBar: AppBar(
+        title: Text(_isFinalStage ? 'Tất toán 70% còn lại' : 'Thanh toán VietQR'),
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (isPaid) ...[
-                const Icon(Icons.check_circle, color: Colors.green, size: 88),
+              if (_isPaidSuccess) ...[
+                const Icon(Icons.check_circle, color: AppTheme.forestGreen, size: 88),
                 const SizedBox(height: 16),
-                const Text(
-                  'Thanh toán thành công!',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                Text(
+                  _isFinalStage ? 'Tất toán thành công!' : 'Đã nhận thanh toán cọc!',
+                  style: AppTheme.serifTitle(fontSize: 22),
                 ),
                 const SizedBox(height: 8),
                 Text('Mã đơn hàng: #${widget.payment.orderCode}'),
                 const SizedBox(height: 24),
+                if (widget.order != null) ...[
+                  OutlinedButton.icon(
+                    onPressed: () => PdfHelper.exportOrderReceiptPdf(widget.order!),
+                    icon: const Icon(Icons.receipt_outlined),
+                    label: const Text('Tải biên lai xác nhận PDF'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 CustomButton(
                   label: 'Quay về trang chủ',
                   onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
                 ),
               ] else ...[
-                const Text(
-                  'Quét mã VietQR để thanh toán',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  _isFinalStage
+                      ? 'Quét mã VietQR tất toán phần còn lại'
+                      : 'Quét mã VietQR để thanh toán',
+                  style: AppTheme.serifTitle(fontSize: 19),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.amber.shade100,
+                    color: AppTheme.creamYellow,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.champagneGold.withValues(alpha: 0.4)),
                   ),
                   child: Text(
                     'Hết hạn sau: ${_formatCountdown(_remainingSeconds)}',
-                    style: TextStyle(
-                      color: Colors.amber.shade900,
-                      fontWeight: FontWeight.bold,
+                    style: const TextStyle(
+                      color: AppTheme.charcoal,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 RepaintBoundary(
                   key: _qrBoundaryKey,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)],
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.stoneBorder),
                     ),
                     child: widget.payment.qrCode != null && widget.payment.qrCode!.isNotEmpty
                         ? QrImageView(
                             data: widget.payment.qrCode!,
                             version: QrVersions.auto,
-                            size: 240,
+                            size: 235,
                           )
                         : const SizedBox(
-                            width: 240,
-                            height: 240,
+                            width: 235,
+                            height: 235,
                             child: Center(child: Text('Không có dữ liệu QR')),
                           ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  currencyFormat.format(widget.payment.amount),
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  FormatUtils.currency(widget.payment.amount),
+                  style: AppTheme.serifTitle(fontSize: 26, color: AppTheme.charcoal),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
-                  'Mã đơn: #${widget.payment.orderCode}',
-                  style: TextStyle(color: Colors.grey.shade600),
+                  'Mã giao dịch: #${widget.payment.orderCode}',
+                  style: const TextStyle(color: AppTheme.warmGray),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     SizedBox(
-                      width: 16,
-                      height: 16,
+                      width: 15,
+                      height: 15,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     SizedBox(width: 10),
-                    Text('Đang chờ xác nhận tự động...'),
+                    Text('Đang chờ xác nhận thanh toán tự động...'),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -200,17 +235,26 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
                   children: [
                     OutlinedButton.icon(
                       onPressed: _saveQrImage,
-                      icon: const Icon(Icons.download),
+                      icon: const Icon(Icons.download_outlined),
                       label: const Text('Tải mã QR'),
                     ),
-                    const SizedBox(width: 12),
-                    FilledButton.tonalIcon(
+                    const SizedBox(width: 10),
+                    FilledButton.icon(
                       onPressed: _checkStatus,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Kiểm tra ngay'),
+                      label: const Text('Kiểm tra'),
                     ),
                   ],
                 ),
+                if (_isFinalStage) ...[
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _isConfirming ? null : _confirmFinalDev,
+                    child: Text(_isConfirming
+                        ? 'Đang xác nhận...'
+                        : 'Xác nhận đã chuyển khoản tất toán'),
+                  ),
+                ],
               ],
             ],
           ),

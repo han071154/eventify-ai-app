@@ -103,11 +103,17 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Chip(label: Text('${widget.package.category} • ${widget.package.guestRange}')),
+                    Chip(
+                      label: Text('${widget.package.category} • ${widget.package.guestRange}'),
+                    ),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.star, color: Colors.amber, size: 20),
                         const SizedBox(width: 4),

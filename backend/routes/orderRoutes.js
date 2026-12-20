@@ -10,7 +10,14 @@ router.post('/', authMiddleware, orderController.createOrder);
 router.get('/my', authMiddleware, orderController.getMyOrders);
 router.get('/vouchers/active', authMiddleware, orderController.getActiveVouchers);
 router.post('/vouchers/validate', authMiddleware, orderController.validateVoucher);
+router.post('/:id/final-payment', authMiddleware, orderController.createOrConfirmFinalPayment);
+router.post('/:id/cancel', authMiddleware, orderController.cancelOrder);
 router.post('/:id/review', authMiddleware, orderController.submitReview);
+
+// Checklist & Notes (shared access checked in controller)
+router.get('/:id/checklist', authMiddleware, orderController.getOrderChecklist);
+router.get('/:id/notes', authMiddleware, orderController.getOrderNotes);
+router.post('/:id/notes', authMiddleware, orderController.addOrderNote);
 
 // Staff routes
 router.get(
@@ -35,6 +42,7 @@ router.post('/vouchers', authMiddleware, roleMiddleware('admin'), orderControlle
 router.delete('/vouchers/:id', authMiddleware, roleMiddleware('admin'), orderController.deleteVoucher);
 router.patch('/:id/assign', authMiddleware, roleMiddleware('admin'), orderController.assignStaff);
 router.patch('/:id/status', authMiddleware, roleMiddleware('admin'), orderController.updateOrderStatus);
+router.patch('/:id/refund', authMiddleware, roleMiddleware('admin'), orderController.reviewRefundRequest);
 
 // Shared detail route
 router.get('/:id', authMiddleware, orderController.getOrderById);

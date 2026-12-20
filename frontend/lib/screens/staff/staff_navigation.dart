@@ -3,11 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_theme.dart';
+import '../../config/format_utils.dart';
 import '../../models/order_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api_client.dart';
 import '../../services/payment_service.dart';
+import '../../widgets/empty_state_view.dart';
+import '../../widgets/floating_pill_nav.dart';
+import '../../widgets/order_notes_sheet.dart';
 import '../../widgets/status_badge.dart';
 
 class StaffNavigation extends StatefulWidget {
@@ -61,14 +66,16 @@ class _StaffNavigationState extends State<StaffNavigation> {
     ];
 
     final content = Scaffold(
+      backgroundColor: isDark ? const Color(0xFF09090B) : AppTheme.creamBg,
       body: IndexedStack(index: _currentIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (i) => setState(() => _currentIndex = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), label: 'Việc của tôi'),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), label: 'Lịch trình'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Cá nhân'),
+      bottomNavigationBar: FloatingPillNav(
+        currentIndex: _currentIndex,
+        onTap: (i) => setState(() => _currentIndex = i),
+        activeColor: const Color(0xFF4ADE80),
+        items: const [
+          FloatingNavItem(icon: Icons.assignment_outlined, activeIcon: Icons.assignment, label: 'Điều phối'),
+          FloatingNavItem(icon: Icons.calendar_month_outlined, activeIcon: Icons.calendar_month, label: 'Lịch trình'),
+          FloatingNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Cá nhân'),
         ],
       ),
     );
@@ -91,14 +98,44 @@ class _StaffOrdersTab extends StatelessWidget {
 
   String _countdownLabel(String eventDate) {
     final dt = DateTime.tryParse(eventDate);
-    if (dt == null) return eventDate;
+    if (dt == null) return FormatUtils.dateVi(eventDate);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final diff = DateTime(dt.year, dt.month, dt.day).difference(today).inDays;
     if (diff < 0) return 'Đã qua ${-diff} ngày';
     if (diff == 0) return 'Diễn ra hôm nay!';
     if (diff == 1) return 'Ngày mai';
-    return 'Còn $diff ngày nữa';
+    return 'Còn $diff ngày';
+  }
+
+  Future<void> _callCustomer(BuildContext context, String phone) async {
+    final uri = Uri(scheme: 'tel', path: phone);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      await Clipboard.setData(ClipboardData(text: phone));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã sao chép SĐT khách: $phone')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openMaps(BuildContext context, String location) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}',
+    );
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      await Clipboard.setData(ClipboardData(text: location));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã sao chép địa điểm: $location')),
+        );
+      }
+    }
   }
 
   @override
@@ -113,6 +150,8 @@ class _StaffOrdersTab extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Điều phối hiện trường'),
           bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Sắp diễn ra (${upcoming.length})'),
               Tab(text: 'Đã hoàn thành (${completed.length})'),
@@ -139,21 +178,15 @@ class _StaffOrdersTab extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
         children: [
           if (nextEvent != null) ...[
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: AppTheme.staffGradient,
+                gradient: AppTheme.editorialDarkGradient,
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.staffPrimary.withValues(alpha: 0.28),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                border: Border.all(color: AppTheme.forestGreen.withValues(alpha: 0.4)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,36 +197,35 @@ class _StaffOrdersTab extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white24,
+                          color: AppTheme.forestGreen,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text(
                           'SỰ KIỆN TIẾP THEO',
                           style: TextStyle(
-                              color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                              color: Colors.white, fontSize: 10.5, letterSpacing: 0.8, fontWeight: FontWeight.w700),
                         ),
                       ),
                       Text(
                         _countdownLabel(nextEvent.eventDate),
                         style: const TextStyle(
-                            color: Color(0xFFFDE68A), fontWeight: FontWeight.bold, fontSize: 13),
+                            color: AppTheme.champagneBright, fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text(
                     nextEvent.packageName ?? 'Sự kiện #${nextEvent.orderCode}',
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
+                    style: AppTheme.serifTitle(fontSize: 20, color: Colors.white),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${nextEvent.eventDate} • ${nextEvent.eventTime}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+                    '${FormatUtils.dateVi(nextEvent.eventDate)} • ${nextEvent.eventTime}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   Text(
                     nextEvent.eventLocation,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -203,17 +235,20 @@ class _StaffOrdersTab extends StatelessWidget {
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppTheme.staffPrimary,
+                            backgroundColor: AppTheme.forestGreen,
+                            foregroundColor: Colors.white,
                           ),
-                          icon: const Icon(Icons.call, size: 17),
+                          icon: const Icon(Icons.call, size: 16),
                           label: const Text('Gọi khách'),
                           onPressed: () {
-                            final phone = nextEvent.customerPhone ?? 'Chưa có SĐT';
-                            Clipboard.setData(ClipboardData(text: phone));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Đã sao chép SĐT khách: $phone')),
-                            );
+                            final phone = nextEvent.customerPhone ?? '';
+                            if (phone.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Khách hàng chưa cập nhật SĐT.')),
+                              );
+                            } else {
+                              _callCustomer(context, phone);
+                            }
                           },
                         ),
                       ),
@@ -222,17 +257,11 @@ class _StaffOrdersTab extends StatelessWidget {
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white54),
+                            side: const BorderSide(color: Colors.white38),
                           ),
-                          icon: const Icon(Icons.map_outlined, size: 17),
-                          label: const Text('Mở bản đồ'),
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: nextEvent.eventLocation));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text('Đã sao chép địa điểm: ${nextEvent.eventLocation}')),
-                            );
-                          },
+                          icon: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('Mở Maps'),
+                          onPressed: () => _openMaps(context, nextEvent.eventLocation),
                         ),
                       ),
                     ],
@@ -241,8 +270,7 @@ class _StaffOrdersTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const Text('Danh sách công việc',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Text('Danh sách công việc', style: AppTheme.serifTitle(fontSize: 18)),
             const SizedBox(height: 10),
           ],
           ...upcoming.map((o) => _buildOrderCard(context, o)),
@@ -257,23 +285,14 @@ class _StaffOrdersTab extends StatelessWidget {
       child: list.isEmpty
           ? ListView(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 72, horizontal: 24),
-                  child: Column(
-                    children: [
-                      Icon(Icons.assignment_turned_in_outlined,
-                          size: 72, color: Colors.grey.shade400),
-                      const SizedBox(height: 12),
-                      Text(emptyText,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey.shade600)),
-                    ],
-                  ),
+                EmptyStateView(
+                  icon: Icons.assignment_turned_in_outlined,
+                  title: emptyText,
                 ),
               ],
             )
           : ListView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
               itemCount: list.length,
               itemBuilder: (_, index) => _buildOrderCard(context, list[index]),
             ),
@@ -281,9 +300,7 @@ class _StaffOrdersTab extends StatelessWidget {
   }
 
   Widget _buildOrderCard(BuildContext context, OrderModel o) {
-    final isDone = o.status == 'completed';
-    final accent = isDone ? const Color(0xFF16A34A) : AppTheme.staffPrimary;
-
+    final accent = AppTheme.forestGreen;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       clipBehavior: Clip.antiAlias,
@@ -297,7 +314,7 @@ class _StaffOrdersTab extends StatelessWidget {
         },
         child: Container(
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: accent, width: 5)),
+            border: Border(left: BorderSide(color: accent, width: 4)),
           ),
           padding: const EdgeInsets.all(15),
           child: Column(
@@ -309,7 +326,7 @@ class _StaffOrdersTab extends StatelessWidget {
                   Expanded(
                     child: Text(
                       o.packageName ?? 'Sự kiện #${o.orderCode}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: AppTheme.serifTitle(fontSize: 16),
                     ),
                   ),
                   StatusBadge(status: o.status),
@@ -319,19 +336,23 @@ class _StaffOrdersTab extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
-                  value: o.progressStep / 5,
-                  minHeight: 6,
-                  backgroundColor: Colors.grey.shade200,
+                  value: (o.progressStep / 5).clamp(0.05, 1.0),
+                  minHeight: 5,
+                  backgroundColor: AppTheme.stoneBorder,
                   color: accent,
                 ),
               ),
               const SizedBox(height: 8),
-              Text('${o.eventDate} • ${o.eventTime} | Bước ${o.progressStep}/5',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-              Text(o.eventLocation,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+              Text(
+                '${FormatUtils.dateVi(o.eventDate)} • ${o.eventTime}  |  Bước ${o.progressStep}/5',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                o.eventLocation,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.warmGray),
+              ),
             ],
           ),
         ),
@@ -350,45 +371,78 @@ class StaffOrderDetailScreen extends StatefulWidget {
 }
 
 class _StaffOrderDetailScreenState extends State<StaffOrderDetailScreen> {
-  late int _currentStep;
-  late List<String> _proofImages;
+  final PaymentService _service = PaymentService();
+  List<OrderChecklistItem> _checklist = [];
+  bool _isLoading = true;
   bool _isSaving = false;
+  late String _status;
 
-  static const List<String> _steps = [
-    'Khảo sát địa điểm',
+  static const List<String> _defaultTitles = [
+    'Khảo sát mặt bằng',
     'Vận chuyển thiết bị',
     'Setup không gian',
-    'Test âm thanh / ánh sáng',
-    'Nghiệm thu & Hoàn tất',
+    'Test âm thanh/ánh sáng',
+    'Nghiệm thu & Bàn giao',
   ];
 
   @override
   void initState() {
     super.initState();
-    _currentStep = widget.order.progressStep;
-    _proofImages = List.from(widget.order.proofImages);
+    _status = widget.order.status;
+    _loadChecklist();
   }
 
-  Future<void> _updateStep(int step, {String? proofPath}) async {
+  Future<void> _loadChecklist() async {
+    setState(() => _isLoading = true);
+    try {
+      final list = await _service.getOrderChecklist(widget.order.id);
+      if (mounted) {
+        setState(() {
+          _checklist = list.isNotEmpty
+              ? list
+              : List.generate(
+                  5,
+                  (i) => OrderChecklistItem(
+                    stepNumber: i + 1,
+                    title: _defaultTitles[i],
+                    isDone: widget.order.progressStep >= i + 1,
+                  ),
+                );
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _checklist = List.generate(
+            5,
+            (i) => OrderChecklistItem(
+              stepNumber: i + 1,
+              title: _defaultTitles[i],
+              isDone: widget.order.progressStep >= i + 1,
+            ),
+          );
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _toggleStep(OrderChecklistItem item, bool newVal, {String? proofPath}) async {
     setState(() => _isSaving = true);
     try {
-      final updated = await PaymentService().updateStaffProgress(
+      final res = await _service.updateChecklistStep(
         widget.order.id,
-        progressStep: step,
+        stepNumber: item.stepNumber,
+        isDone: newVal,
         proofImagePath: proofPath,
       );
       if (!mounted) return;
       setState(() {
-        _currentStep = updated.progressStep;
-        _proofImages = updated.proofImages;
+        _checklist = res.checklist;
+        _status = res.order.status;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(step == 5
-              ? 'Đã hoàn tất sự kiện! Doanh thu & đánh giá đã được mở khóa.'
-              : 'Đã cập nhật tiến độ lên hệ thống!'),
-        ),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -400,122 +454,160 @@ class _StaffOrderDetailScreenState extends State<StaffOrderDetailScreen> {
     }
   }
 
-  Future<void> _pickAndUploadProof() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery);
+  Future<void> _uploadProofForStep(OrderChecklistItem item) async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (file != null) {
-      await _updateStep(_currentStep, proofPath: file.path);
+      await _toggleStep(item, true, proofPath: file.path);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = context.read<AuthProvider>().user?.id ?? '';
+
     return Theme(
       data: context.watch<AuthProvider>().isDarkMode
           ? AppTheme.darkTheme
           : AppTheme.staffLightTheme,
       child: Scaffold(
-        appBar: AppBar(title: Text('Đơn #${widget.order.orderCode}')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: AppTheme.staffGradient,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.order.packageName ?? 'Sự kiện tùy chỉnh',
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Thời gian: ${widget.order.eventDate} • ${widget.order.eventTime}',
-                      style: const TextStyle(color: Colors.white70)),
-                  Text('Địa điểm: ${widget.order.eventLocation}',
-                      style: const TextStyle(color: Colors.white70)),
-                  Text('Khách: ${widget.order.customerName ?? 'N/A'} (${widget.order.guestCount} khách)',
-                      style: const TextStyle(color: Colors.white70)),
-                ],
+        appBar: AppBar(
+          title: Text('Đơn #${widget.order.orderCode}'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.forum_outlined),
+              tooltip: 'Trao đổi với khách hàng',
+              onPressed: () => OrderNotesSheet.show(
+                context,
+                order: widget.order,
+                currentUserId: currentUserId,
               ),
             ),
-            if (widget.order.items.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Hạng mục cần chuẩn bị',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(height: 6),
-                      ...widget.order.items
-                          .map((i) => Text('• ${i.itemName} (x${i.quantity})')),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            const Text(
-              'Checklist tiến độ hiện trường (5 bước)',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ...List.generate(_steps.length, (i) {
-              final stepNumber = i + 1;
-              final checked = _currentStep >= stepNumber;
-              return Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: CheckboxListTile(
-                  value: checked,
-                  activeColor: AppTheme.staffPrimary,
-                  title: Text(
-                    '$stepNumber. ${_steps[i]}',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                  onChanged: _isSaving
-                      ? null
-                      : (val) {
-                          final target = (val == true) ? stepNumber : stepNumber - 1;
-                          _updateStep(target);
-                        },
-                ),
-              );
-            }),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: _isSaving ? null : _pickAndUploadProof,
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: const Text('Tải ảnh nghiệm thu hiện trường'),
-              ),
-            ),
-            if (_proofImages.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              const Text('Ảnh đã tải lên:', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 110,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _proofImages.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, idx) => ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(_proofImages[idx], width: 110, height: 110, fit: BoxFit.cover),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.editorialDarkGradient,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.order.packageName ?? 'Sự kiện tùy chỉnh',
+                                style: AppTheme.serifTitle(fontSize: 19, color: Colors.white),
+                              ),
+                            ),
+                            StatusBadge(status: _status),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${FormatUtils.dateVi(widget.order.eventDate)} • ${widget.order.eventTime}',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        Text(widget.order.eventLocation,
+                            style: const TextStyle(color: Colors.white70)),
+                        Text(
+                          'Khách: ${FormatUtils.capitalizeWords(widget.order.customerName)} (${widget.order.guestCount} khách)',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.order.items.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Hạng mục cần chuẩn bị',
+                                style: AppTheme.serifTitle(fontSize: 16)),
+                            const SizedBox(height: 6),
+                            ...widget.order.items
+                                .map((i) => Text('• ${i.itemName} (x${i.quantity})')),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Text('Checklist 5 bước & Ảnh nghiệm thu',
+                      style: AppTheme.serifTitle(fontSize: 17)),
+                  const SizedBox(height: 8),
+                  ..._checklist.map((item) {
+                    final supportsPhoto = item.stepNumber == 3 || item.stepNumber == 5;
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CheckboxListTile(
+                              value: item.isDone,
+                              activeColor: AppTheme.forestGreen,
+                              title: Text(
+                                '${item.stepNumber}. ${item.title}',
+                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: item.stepNumber == 4
+                                  ? const Text(
+                                      'Hoàn thành bước này sẽ mở nút Tất toán 70% cho khách',
+                                      style: TextStyle(fontSize: 11.5, color: AppTheme.warmGray),
+                                    )
+                                  : null,
+                              onChanged: _isSaving
+                                  ? null
+                                  : (val) => _toggleStep(item, val ?? false),
+                            ),
+                            if (supportsPhoto)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                                child: Row(
+                                  children: [
+                                    OutlinedButton.icon(
+                                      onPressed: _isSaving
+                                          ? null
+                                          : () => _uploadProofForStep(item),
+                                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
+                                      label: Text(item.proofImageUrl != null
+                                          ? 'Đổi ảnh nghiệm thu'
+                                          : 'Tải ảnh hiện trường'),
+                                    ),
+                                    if (item.proofImageUrl != null) ...[
+                                      const SizedBox(width: 10),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.network(
+                                          item.proofImageUrl!,
+                                          width: 44,
+                                          height: 44,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
       ),
     );
   }
@@ -547,7 +639,7 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
     return Scaffold(
       appBar: AppBar(title: const Text('Lịch trình công tác')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
           Card(
             child: Padding(
@@ -565,7 +657,7 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
                       ),
                       Text(
                         'Tháng ${_focusedMonth.month.toString().padLeft(2, '0')} / ${_focusedMonth.year}',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                        style: AppTheme.serifTitle(fontSize: 17),
                       ),
                       IconButton(
                         icon: const Icon(Icons.chevron_right),
@@ -580,10 +672,10 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
                         .map((d) => Text(d,
-                            style: TextStyle(
+                            style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.grey.shade600)))
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.warmGray)))
                         .toList(),
                   ),
                   const SizedBox(height: 6),
@@ -609,9 +701,9 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
                           margin: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppTheme.staffPrimary
+                                ? AppTheme.charcoal
                                 : hasEvent
-                                    ? AppTheme.staffPrimary.withValues(alpha: 0.1)
+                                    ? AppTheme.forestGreen.withValues(alpha: 0.1)
                                     : null,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -622,7 +714,7 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
                                 '$day',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  color: isSelected ? Colors.white : null,
+                                  color: isSelected ? Colors.white : AppTheme.charcoal,
                                 ),
                               ),
                               if (hasEvent)
@@ -631,7 +723,7 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
                                   height: 6,
                                   margin: const EdgeInsets.only(top: 2),
                                   decoration: BoxDecoration(
-                                    color: isSelected ? Colors.amber : AppTheme.staffPrimary,
+                                    color: isSelected ? AppTheme.champagneBright : AppTheme.forestGreen,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -646,27 +738,24 @@ class _StaffCalendarTabState extends State<_StaffCalendarTab> {
             ),
           ),
           const SizedBox(height: 16),
-          Text(
-            'Sự kiện ngày $selectedDisplay',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
+          Text('Sự kiện ngày $selectedDisplay', style: AppTheme.serifTitle(fontSize: 17)),
           const SizedBox(height: 8),
           if (dayOrders.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Không có sự kiện nào trong ngày này.'),
-              ),
+            const EmptyStateView(
+              icon: Icons.event_available_outlined,
+              title: 'Không có sự kiện trong ngày này',
             )
           else
             ...dayOrders.map(
               (o) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppTheme.staffPrimary.withValues(alpha: 0.12),
-                    child: const Icon(Icons.event, color: AppTheme.staffPrimary),
+                    backgroundColor: AppTheme.forestGreen.withValues(alpha: 0.12),
+                    child: const Icon(Icons.event, color: AppTheme.forestGreen),
                   ),
-                  title: Text(o.packageName ?? 'Đơn #${o.orderCode}'),
+                  title: Text(o.packageName ?? 'Đơn #${o.orderCode}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text('${o.eventTime} • ${o.eventLocation}'),
                   trailing: StatusBadge(status: o.status),
                 ),
@@ -688,24 +777,25 @@ class _StaffProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    final displayName = FormatUtils.capitalizeWords(user?.fullName);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Hồ sơ nhân viên')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: AppTheme.staffGradient,
+              gradient: AppTheme.editorialDarkGradient,
               borderRadius: BorderRadius.circular(22),
             ),
             child: Row(
               children: [
                 const CircleAvatar(
                   radius: 28,
-                  backgroundColor: Colors.white24,
-                  child: Icon(Icons.engineering, color: Colors.white, size: 30),
+                  backgroundColor: Colors.white12,
+                  child: Icon(Icons.engineering_outlined, color: Color(0xFF4ADE80), size: 30),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -713,17 +803,16 @@ class _StaffProfileTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        user?.fullName ?? 'Điều phối viên',
+                        displayName.isNotEmpty ? displayName : 'Điều phối viên',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        style: AppTheme.serifTitle(fontSize: 18, color: Colors.white),
                       ),
                       Text(
                         user?.email ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70, fontSize: 13),
+                        style: const TextStyle(color: Colors.white70, fontSize: 12.5),
                       ),
                     ],
                   ),
@@ -731,11 +820,11 @@ class _StaffProfileTab extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: AppTheme.forestGreen,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text('staff',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
@@ -750,11 +839,8 @@ class _StaffProfileTab extends StatelessWidget {
                     child: Column(
                       children: [
                         Text('$upcomingCount',
-                            style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.staffPrimary)),
-                        const Text('Đang phụ trách'),
+                            style: AppTheme.serifTitle(fontSize: 26, color: AppTheme.charcoal)),
+                        const Text('Đang phụ trách', style: TextStyle(fontSize: 12, color: AppTheme.warmGray)),
                       ],
                     ),
                   ),
@@ -768,11 +854,8 @@ class _StaffProfileTab extends StatelessWidget {
                     child: Column(
                       children: [
                         Text('$completedCount',
-                            style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF16A34A))),
-                        const Text('Đã hoàn thành'),
+                            style: AppTheme.serifTitle(fontSize: 26, color: AppTheme.forestGreen)),
+                        const Text('Đã hoàn thành', style: TextStyle(fontSize: 12, color: AppTheme.warmGray)),
                       ],
                     ),
                   ),
@@ -790,10 +873,10 @@ class _StaffProfileTab extends StatelessWidget {
                   value: auth.isDarkMode,
                   onChanged: (_) => auth.toggleTheme(),
                 ),
-                const Divider(height: 1),
+                const Divider(height: 1, color: AppTheme.stoneBorder),
                 ListTile(
-                  leading: const Icon(Icons.logout, color: Colors.red),
-                  title: const Text('Đăng xuất', style: TextStyle(color: Colors.red)),
+                  leading: const Icon(Icons.logout, color: Color(0xFFDC2626)),
+                  title: const Text('Đăng xuất', style: TextStyle(color: Color(0xFFDC2626))),
                   onTap: () => auth.logout(),
                 ),
               ],

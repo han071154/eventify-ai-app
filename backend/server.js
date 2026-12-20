@@ -7,6 +7,10 @@ const packageRoutes = require('./routes/packageRoutes');
 const aiRoutes = require('./routes/aiRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const orderController = require('./controllers/orderController');
+const authMiddleware = require('./middlewares/authMiddleware');
+const roleMiddleware = require('./middlewares/roleMiddleware');
+const upload = require('./middlewares/uploadMiddleware');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,6 +32,21 @@ app.use('/api/packages', packageRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
+
+// Dedicated Admin & Staff endpoints per specification
+app.get(
+  '/api/admin/staff-availability',
+  authMiddleware,
+  roleMiddleware('admin'),
+  orderController.getStaffAvailability
+);
+app.patch(
+  '/api/staff/orders/:id/checklist',
+  authMiddleware,
+  roleMiddleware('staff', 'admin'),
+  upload.single('proof'),
+  orderController.updateChecklistStep
+);
 
 // Global error handler
 app.use((err, req, res, next) => {

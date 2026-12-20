@@ -24,6 +24,61 @@ class OrderItemModel {
   }
 }
 
+class OrderChecklistItem {
+  final int stepNumber;
+  final String title;
+  final bool isDone;
+  final String? proofImageUrl;
+
+  OrderChecklistItem({
+    required this.stepNumber,
+    required this.title,
+    required this.isDone,
+    this.proofImageUrl,
+  });
+
+  factory OrderChecklistItem.fromJson(Map<String, dynamic> json) {
+    return OrderChecklistItem(
+      stepNumber: int.tryParse((json['step_number'] ?? 1).toString()) ?? 1,
+      title: (json['title'] ?? '').toString(),
+      isDone: json['is_done'] == true,
+      proofImageUrl: json['proof_image_url']?.toString(),
+    );
+  }
+}
+
+class OrderNoteModel {
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String senderRole;
+  final String message;
+  final DateTime? createdAt;
+
+  OrderNoteModel({
+    required this.id,
+    required this.senderId,
+    required this.senderName,
+    required this.senderRole,
+    required this.message,
+    this.createdAt,
+  });
+
+  factory OrderNoteModel.fromJson(Map<String, dynamic> json) {
+    final sender = json['sender'] as Map<String, dynamic>?;
+    return OrderNoteModel(
+      id: (json['id'] ?? '').toString(),
+      senderId: (json['sender_id'] ?? '').toString(),
+      senderName: (sender?['full_name'] ?? 'Người dùng').toString(),
+      senderRole: (sender?['role'] ?? 'customer').toString(),
+      message: (json['message'] ?? '').toString(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+    );
+  }
+}
+
 class OrderModel {
   final String id;
   final int orderCode;
@@ -44,10 +99,15 @@ class OrderModel {
   final double discountAmount;
   final double totalAmount;
   final String paymentType;
+  final double depositAmount;
   final double paidAmount;
+  final double remainingAmount;
   final String status;
   final int progressStep;
   final List<String> proofImages;
+  final String? cancelReason;
+  final String refundStatus;
+  final double refundAmount;
   final bool hasReview;
   final String? qrCode;
   final String? checkoutUrl;
@@ -73,11 +133,16 @@ class OrderModel {
     this.voucherCode,
     this.discountAmount = 0,
     required this.totalAmount,
-    this.paymentType = 'full_100',
+    this.paymentType = 'deposit_30',
+    required this.depositAmount,
     required this.paidAmount,
+    required this.remainingAmount,
     required this.status,
     this.progressStep = 0,
     this.proofImages = const [],
+    this.cancelReason,
+    this.refundStatus = 'none',
+    this.refundAmount = 0,
     this.hasReview = false,
     this.qrCode,
     this.checkoutUrl,
@@ -93,6 +158,13 @@ class OrderModel {
     final rawProofs = json['proof_images'] as List<dynamic>? ?? [];
     final rawReviews = json['reviews'] as List<dynamic>? ?? [];
     final total = double.tryParse((json['total_amount'] ?? 0).toString()) ?? 0;
+    final paid = double.tryParse((json['paid_amount'] ?? 0).toString()) ?? 0;
+    final pType = (json['payment_type'] ?? 'deposit_30').toString();
+    final deposit = double.tryParse((json['deposit_amount'] ?? 0).toString()) ??
+        (pType == 'deposit_30' ? total * 0.3 : total);
+    final remaining = json['remaining_amount'] != null
+        ? (double.tryParse(json['remaining_amount'].toString()) ?? (total - paid))
+        : (total - paid);
 
     return OrderModel(
       id: (json['id'] ?? '').toString(),
@@ -113,11 +185,16 @@ class OrderModel {
       voucherCode: json['voucher_code']?.toString(),
       discountAmount: double.tryParse((json['discount_amount'] ?? 0).toString()) ?? 0,
       totalAmount: total,
-      paymentType: (json['payment_type'] ?? 'full_100').toString(),
-      paidAmount: double.tryParse((json['paid_amount'] ?? total).toString()) ?? total,
-      status: (json['status'] ?? 'pending').toString(),
+      paymentType: pType,
+      depositAmount: deposit > 0 ? deposit : (pType == 'deposit_30' ? total * 0.3 : total),
+      paidAmount: paid,
+      remainingAmount: remaining < 0 ? 0 : remaining,
+      status: (json['status'] ?? 'pending_deposit').toString(),
       progressStep: int.tryParse((json['progress_step'] ?? 0).toString()) ?? 0,
       proofImages: rawProofs.map((e) => e.toString()).toList(),
+      cancelReason: json['cancel_reason']?.toString(),
+      refundStatus: (json['refund_status'] ?? 'none').toString(),
+      refundAmount: double.tryParse((json['refund_amount'] ?? 0).toString()) ?? 0,
       hasReview: rawReviews.isNotEmpty,
       qrCode: json['qr_code']?.toString(),
       checkoutUrl: json['checkout_url']?.toString(),

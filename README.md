@@ -81,3 +81,34 @@ eventify-ai-app/
 | Trang chủ | AI Gợi ý | Điều phối (Staff) | Admin Command Center |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/home.jpg" width="200" alt="Trang chủ"/> | <img src="docs/images/ai-suggest.jpg" width="200" alt="AI Gợi ý"/> | <img src="docs/images/staff-schedule.jpg" width="200" alt="Staff Schedule"/> | <img src="docs/images/admin-dashboard.jpg" width="200" alt="Admin Dashboard"/> |
+
+---
+
+## 🌐 Live Demo & Tài khoản trải nghiệm
+
+- **Web Demo (GitHub Pages):** `https://han071154.github.io/eventify-ai-app/`
+- **Android APK:** Tải trực tiếp file `eventify-ai-debug-apk` trong tab **Actions** trên GitHub sau mỗi lần push lên `main`.
+- **Thanh toán Demo VietQR:** Khi chưa gắn key PayOS thật, hệ thống tự động bật chế độ **Demo VietQR** kèm nút **Giả lập thanh toán thành công (Demo)** cho cả bước cọc 30% và tất toán 70%.
+
+| Vai trò | Email | Mật khẩu |
+| :-- | :-- | :-- |
+| **Customer** (Khách hàng) | `khachhang@eventify.ai` | `Password@123` |
+| **Staff** (Điều phối viên) | `staff1@eventify.ai` | `Password@123` |
+| **Admin** (Quản trị viên) | `admin@eventify.ai` | `Password@123` |
+
+> Mẹo: Trên màn hình Đăng nhập có sẵn 3 nút **Đăng nhập nhanh Demo** cho cả 3 vai trò.
+
+---
+
+## 🚀 Hướng dẫn Deploy (Không cần `localhost`)
+
+1. **Backend trên Render (Free Tier):**
+   - Tạo **New → Blueprint** trên Render, chọn repo này (tự động đọc `render.yaml`).
+   - Điền biến môi trường: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`.
+   - Copy URL Backend (dạng `https://<ten-service>.onrender.com`).
+2. **Frontend Web trên GitHub Pages & APK:**
+   - Vào GitHub Repo → **Settings → Secrets and variables → Actions → Variables**, thêm:
+     - `API_BASE_URL` = `https://<ten-service>.onrender.com/api`
+   - (Tùy chọn) Thêm Secret `RENDER_DEPLOY_HOOK_URL` để tự động redeploy Backend khi push lên `main`.
+   - Vào **Settings → Pages → Build and deployment → Source**, chọn **GitHub Actions**.
+   - Push code lên `main` — GitHub Actions sẽ tự động build APK và deploy bản Web lên GitHub Pages.

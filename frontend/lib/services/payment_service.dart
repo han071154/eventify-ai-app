@@ -13,6 +13,7 @@ class QrPaymentResult {
   final String status;
   final String? qrCode;
   final String? checkoutUrl;
+  final bool isDemo;
 
   QrPaymentResult({
     required this.orderId,
@@ -22,6 +23,7 @@ class QrPaymentResult {
     required this.status,
     this.qrCode,
     this.checkoutUrl,
+    this.isDemo = false,
   });
 
   factory QrPaymentResult.fromJson(Map<String, dynamic> json) {
@@ -33,6 +35,7 @@ class QrPaymentResult {
       status: (json['status'] ?? 'pending_deposit').toString(),
       qrCode: json['qrCode']?.toString(),
       checkoutUrl: json['checkoutUrl']?.toString(),
+      isDemo: json['isDemo'] == true,
     );
   }
 }
@@ -474,5 +477,10 @@ class PaymentService {
   Future<String> getPaymentStatus(String orderId) async {
     final res = await _dio.get('${ApiConfig.paymentStatus}/$orderId');
     return (res.data['status'] ?? 'pending_deposit').toString();
+  }
+
+  Future<String> demoConfirmPayment(String orderId) async {
+    final res = await _dio.post('/payments/demo-confirm/$orderId');
+    return (res.data['status'] ?? '').toString();
   }
 }

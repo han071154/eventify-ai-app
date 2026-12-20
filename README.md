@@ -84,19 +84,12 @@ eventify-ai-app/
 
 ---
 
-## 🌐 Live Demo & Tài khoản trải nghiệm
+## 🌐 Live Demo
 
 - **Web Demo (GitHub Pages):** `https://han071154.github.io/eventify-ai-app/`
 - **Android APK:** Tải trực tiếp file `eventify-ai-debug-apk` trong tab **Actions** trên GitHub sau mỗi lần push lên `main`.
+- **Đăng nhập:** Hỗ trợ đăng ký/đăng nhập bằng **Email & Mật khẩu** hoặc **Google Sign-In**.
 - **Thanh toán Demo VietQR:** Khi chưa gắn key PayOS thật, hệ thống tự động bật chế độ **Demo VietQR** kèm nút **Giả lập thanh toán thành công (Demo)** cho cả bước cọc 30% và tất toán 70%.
-
-| Vai trò | Email | Mật khẩu |
-| :-- | :-- | :-- |
-| **Customer** (Khách hàng) | `khachhang@eventify.ai` | `Password@123` |
-| **Staff** (Điều phối viên) | `staff1@eventify.ai` | `Password@123` |
-| **Admin** (Quản trị viên) | `admin@eventify.ai` | `Password@123` |
-
-> Mẹo: Trên màn hình Đăng nhập có sẵn 3 nút **Đăng nhập nhanh Demo** cho cả 3 vai trò.
 
 ---
 

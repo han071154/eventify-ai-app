@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
@@ -6,8 +7,14 @@ import '../models/user_model.dart';
 import 'api_client.dart';
 
 class AuthService {
+  static const String _webGoogleClientId =
+      '945642887266-r8svuer0s20m4isd4jjgu6m44jfnt55d.apps.googleusercontent.com';
+
   final _dio = ApiClient.instance.dio;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: kIsWeb ? _webGoogleClientId : null,
+    scopes: ['email', 'profile'],
+  );
 
   Future<({String token, UserModel user})> login({
     required String email,

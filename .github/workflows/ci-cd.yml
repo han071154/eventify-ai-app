@@ -52,8 +52,58 @@ jobs:
           curl -f http://localhost:5000/health
           kill $SERVER_PID
 
-  frontend-ci:
-    name: Frontend CI (Flutter Android & Web)
+  frontend-web:
+    name: Build Flutter Web (GitHub Pages)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Flutter Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Flutter Web (GitHub Pages)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL || 'http://localhost:5000/api' }}
+        run: flutter build web --release --base-href "/eventify-ai-app/" --dart-define=API_BASE_URL=$API_BASE_URL
+
+      - name: Upload GitHub Pages Artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/build/web
+
+  deploy-web:
+    name: Deploy Flutter Web (GitHub Pages)
+    needs: [frontend-web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  frontend-apk:
+    name: Build Android APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -79,9 +129,6 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
-      - name: Run Flutter Analyze
-        run: flutter analyze --no-fatal-infos
-
       - name: Build Android Debug APK
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL || 'http://localhost:5000/api' }}
@@ -92,32 +139,6 @@ jobs:
         with:
           name: eventify-ai-debug-apk
           path: frontend/build/app/outputs/flutter-apk/app-debug.apk
-
-      - name: Build Flutter Web (GitHub Pages)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL || 'http://localhost:5000/api' }}
-        run: flutter build web --release --base-href "/eventify-ai-app/" --dart-define=API_BASE_URL=$API_BASE_URL
-
-      - name: Upload GitHub Pages Artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: frontend/build/web
-
-  deploy-web:
-    name: Deploy Flutter Web (GitHub Pages)
-    needs: [frontend-ci]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
 
   deploy-backend:
     name: Deploy Backend (Render)

@@ -91,6 +91,30 @@ class AiTimelineSlot {
   }
 }
 
+class AiTimelineResponse {
+  final String title;
+  final List<AiTimelineSlot> slots;
+  final List<String> checklistPrep;
+
+  AiTimelineResponse({
+    required this.title,
+    required this.slots,
+    required this.checklistPrep,
+  });
+
+  factory AiTimelineResponse.fromJson(Map<String, dynamic> json) {
+    final rawSlots = json['timeline'] as List<dynamic>? ?? [];
+    final rawPrep = json['checklist_prep'] as List<dynamic>? ?? [];
+    return AiTimelineResponse(
+      title: (json['title'] ?? 'Kịch bản & Timeline sự kiện').toString(),
+      slots: rawSlots
+          .map((e) => AiTimelineSlot.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      checklistPrep: rawPrep.map((e) => e.toString()).toList(),
+    );
+  }
+}
+
 class AiService {
   final _dio = ApiClient.instance.dio;
 
@@ -111,21 +135,20 @@ class AiService {
     return AiSuggestionResponse.fromJson(res.data as Map<String, dynamic>);
   }
 
-  Future<List<AiTimelineSlot>> generateTimeline({
+  Future<AiTimelineResponse> generateTimeline({
     required String eventType,
     required String packageName,
     int guestCount = 50,
-    String style = 'Hiện đại',
+    String style = 'Sang trọng',
+    String startTime = '18:00',
   }) async {
     final res = await _dio.post(ApiConfig.aiTimeline, data: {
       'eventType': eventType,
       'packageName': packageName,
       'guestCount': guestCount,
       'style': style,
+      'startTime': startTime,
     });
-    final raw = res.data['timeline'] as List<dynamic>? ?? [];
-    return raw
-        .map((e) => AiTimelineSlot.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return AiTimelineResponse.fromJson(res.data as Map<String, dynamic>);
   }
 }

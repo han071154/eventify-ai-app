@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
+import '../../config/format_utils.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/ai_service.dart';
 import '../../services/api_client.dart';
@@ -23,7 +23,7 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
 
   double _budget = 15000000;
   String _eventType = 'Sinh nhật';
-  final Set<String> _selectedStyles = {'Hiện đại'};
+  final Set<String> _selectedStyles = {'Sang trọng'};
   bool _isLoading = false;
 
   final List<String> _eventTypes = [
@@ -47,7 +47,7 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
     super.initState();
     _shimmerCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 1100),
     )..repeat(reverse: true);
   }
 
@@ -106,16 +106,17 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppTheme.customerPrimary.withValues(alpha: 0.08),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.stoneBorder),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           _stepItem('1. Nhu cầu', !_isLoading),
-          const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+          const Icon(Icons.chevron_right, size: 16, color: AppTheme.mutedIcon),
           _stepItem('2. AI Phân tích', _isLoading),
-          const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+          const Icon(Icons.chevron_right, size: 16, color: AppTheme.mutedIcon),
           _stepItem('3. Chọn gói', false),
         ],
       ),
@@ -127,20 +128,48 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
       label,
       style: TextStyle(
         fontSize: 12.5,
-        fontWeight: active ? FontWeight.bold : FontWeight.w500,
-        color: active ? AppTheme.customerPrimary : Colors.grey.shade600,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        color: active ? AppTheme.charcoal : AppTheme.mutedIcon,
+      ),
+    );
+  }
+
+  Widget _selectionCard({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppTheme.creamYellow : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? AppTheme.charcoal : AppTheme.stoneBorder,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: AppTheme.charcoal,
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildShimmerLoading() {
-    final fmt = NumberFormat.currency(locale: 'vi_VN', symbol: '₫');
     final guests = _guestCtrl.text.trim().isEmpty ? '50' : _guestCtrl.text.trim();
-
     return AnimatedBuilder(
       animation: _shimmerCtrl,
       builder: (_, __) {
-        final alpha = 0.25 + (_shimmerCtrl.value * 0.45);
+        final opacity = 0.35 + (_shimmerCtrl.value * 0.45);
         return Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -150,12 +179,12 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
               const SizedBox(height: 24),
               Row(
                 children: [
-                  const Icon(Icons.auto_awesome, color: AppTheme.customerViolet),
+                  const Icon(Icons.auto_awesome, color: AppTheme.champagneGold),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'AI đang tối ưu ngân sách ${fmt.format(_budget)} cho $guests khách...',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      'AI đang tối ưu ngân sách ${FormatUtils.currency(_budget)} cho $guests khách...',
+                      style: AppTheme.serifTitle(fontSize: 17),
                     ),
                   ),
                 ],
@@ -164,10 +193,10 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
               ...List.generate(
                 3,
                 (_) => Container(
-                  height: 120,
+                  height: 118,
                   margin: const EdgeInsets.only(bottom: 14),
                   decoration: BoxDecoration(
-                    color: Colors.indigo.withValues(alpha: alpha * 0.25),
+                    color: AppTheme.stoneBorder.withValues(alpha: opacity),
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
@@ -181,70 +210,77 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: '₫');
-
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Gợi ý gói sự kiện')),
+      appBar: AppBar(title: const Text('AI Tư vấn sự kiện')),
       body: _isLoading
           ? _buildShimmerLoading()
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildStepBar(),
-                    const SizedBox(height: 18),
-                    const Text(
-                      '1. Chọn loại sự kiện',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 20),
+                    Text('Loại sự kiện', style: AppTheme.serifTitle(fontSize: 18)),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _eventTypes.map((type) {
-                        return ChoiceChip(
-                          label: Text(type),
-                          selected: _eventType == type,
-                          onSelected: (_) => setState(() => _eventType = type),
-                        );
-                      }).toList(),
+                      children: _eventTypes
+                          .map((type) => _selectionCard(
+                                label: type,
+                                selected: _eventType == type,
+                                onTap: () => setState(() => _eventType = type),
+                              ))
+                          .toList(),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 22),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          '2. Ngân sách dự kiến',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        Expanded(
+                          child: Text('Ngân sách dự kiến', style: AppTheme.serifTitle(fontSize: 18)),
                         ),
-                        Text(
-                          currencyFormat.format(_budget),
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            FormatUtils.currency(_budget),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.champagneGold,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    Slider(
-                      value: _budget,
-                      min: 5000000,
-                      max: 60000000,
-                      divisions: 55,
-                      label: currencyFormat.format(_budget),
-                      onChanged: (v) => setState(() => _budget = v),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: AppTheme.charcoal,
+                        thumbColor: AppTheme.champagneGold,
+                        inactiveTrackColor: AppTheme.stoneBorder,
+                      ),
+                      child: Slider(
+                        value: _budget,
+                        min: 5000000,
+                        max: 60000000,
+                        divisions: 55,
+                        onChanged: (v) => setState(() => _budget = v),
+                      ),
                     ),
                     const SizedBox(height: 12),
+                    Text('Số lượng khách', style: AppTheme.serifTitle(fontSize: 18)),
+                    const SizedBox(height: 8),
                     TextFormField(
                       controller: _guestCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: '3. Số lượng khách dự kiến',
-                        prefixIcon: Icon(Icons.groups_outlined),
+                        hintText: 'Nhập số lượng khách dự kiến',
+                        prefixIcon: Icon(Icons.groups_outlined, color: AppTheme.mutedIcon),
                       ),
                       validator: (v) {
                         final n = int.tryParse((v ?? '').trim());
@@ -252,66 +288,64 @@ class _AiFormScreenState extends State<AiFormScreen> with SingleTickerProviderSt
                         return null;
                       },
                     ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      '4. Phong cách mong muốn',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 22),
+                    Text('Phong cách mong muốn', style: AppTheme.serifTitle(fontSize: 18)),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: _styles.map((style) {
                         final isSelected = _selectedStyles.contains(style);
-                        return FilterChip(
-                          label: Text(style),
+                        return _selectionCard(
+                          label: style,
                           selected: isSelected,
-                          onSelected: (selected) {
+                          onTap: () {
                             setState(() {
-                              if (selected) {
-                                _selectedStyles.add(style);
-                              } else if (_selectedStyles.length > 1) {
+                              if (isSelected && _selectedStyles.length > 1) {
                                 _selectedStyles.remove(style);
+                              } else {
+                                _selectedStyles.add(style);
                               }
                             });
                           },
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     TextFormField(
                       controller: _notesCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        labelText: 'Yêu cầu thêm (MC, ban nhạc, teabreak...)',
-                        prefixIcon: Icon(Icons.notes),
+                        labelText: 'Ghi chú thêm (MC, ban nhạc, teabreak...)',
+                        prefixIcon: Icon(Icons.notes_outlined, color: AppTheme.mutedIcon),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Container(
-                      width: double.infinity,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        gradient: AppTheme.customerGradient,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _submit,
-                        icon: const Icon(Icons.auto_awesome),
-                        label: const Text(
-                          'Phân tích & Gợi ý bằng AI',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
                   ],
+                ),
+              ),
+            ),
+      // Ghim cố định nút CTA ở đáy màn hình, nằm gọn phía trên Floating Pill Bottom Bar
+      bottomNavigationBar: _isLoading
+          ? null
+          : Container(
+              color: AppTheme.creamBg,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.charcoal,
+                    foregroundColor: AppTheme.champagneBright,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _submit,
+                  icon: const Icon(Icons.auto_awesome, color: AppTheme.champagneBright),
+                  label: const Text(
+                    'Phân tích & Gợi ý bằng AI',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ),

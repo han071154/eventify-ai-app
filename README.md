@@ -1,55 +1,83 @@
-# Eventify AI — App Dịch vụ Sự kiện & Thanh toán (AI Gợi ý gói)
+# ✨ Eventify AI — Nền tảng Đặt Dịch vụ Sự kiện & Tư vấn Gói thông minh
 
-Ứng dụng đặt dịch vụ tổ chức sự kiện tích hợp **AI gợi ý gói (Google Gemini)** và **thanh toán VietQR tự động (PayOS)**.
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Gemini AI](https://img.shields.io/badge/Gemini_AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/CI%2FCD-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
-## Cấu trúc dự án
+**Eventify AI** là ứng dụng di động đặt gói tổ chức sự kiện tích hợp **trợ lý AI (Google Gemini)** giúp phân tích ngân sách, gợi ý gói dịch vụ tối ưu, sinh kịch bản chương trình và **thanh toán VietQR tự động (PayOS)** theo mô hình phân quyền 3 vai trò khép kín.
+
+---
+
+## 🎯 Tính năng chính (Phân quyền 3 Role)
+
+### 1. Khách hàng (`Customer`)
+
+- **Khám phá & So sánh gói:** Tìm kiếm, lọc gói sự kiện (Sinh nhật, Tiệc cưới, Hội thảo, Doanh nghiệp), so sánh nhanh 2 gói và lưu gói yêu thích.
+- **AI Gợi ý gói & Kịch bản:** Nhập loại sự kiện, ngân sách, số lượng khách và phong cách → **Gemini AI** đề xuất 2–3 phương án tối ưu kèm lý do và gợi ý timeline chương trình.
+- **Tùy chỉnh linh hoạt:** Thêm/bớt hạng mục lẻ (MC, âm thanh ánh sáng, teabreak, ban nhạc...), áp dụng mã giảm giá (Voucher) và tính tổng tiền theo thời gian thực.
+- **Thanh toán VietQR & Theo dõi tiến độ:** Hỗ trợ đặt cọc 30% hoặc thanh toán 100% qua PayOS, tất toán phần còn lại, theo dõi tiến độ setup trực tiếp và đánh giá sau sự kiện.
+
+### 2. Điều phối viên (`Staff`)
+
+- **Điều phối hiện trường:** Xem danh sách sự kiện được phân công, đếm ngược sự kiện sắp diễn ra và liên hệ nhanh với khách hàng.
+- **Checklist 5 bước & Ảnh nghiệm thu:** Cập nhật từng giai đoạn (Khảo sát → Vận chuyển → Setup → Test kỹ thuật → Bàn giao) kèm ảnh thực tế để đồng bộ tiến độ sang ứng dụng khách hàng.
+- **Lịch trình công tác:** Theo dõi lịch làm việc theo tháng, tránh trùng lịch sự kiện.
+
+### 3. Quản trị viên (`Admin`)
+
+- **Command Center (Tổng quan):** Thống kê doanh thu theo Tuần/Tháng/Năm, số đơn chờ duyệt, sự kiện sắp tới và danh sách việc cần xử lý ngay.
+- **Quản lý Đơn hàng & Phân công:** Duyệt xác nhận cọc/tất toán, kiểm tra lịch trống và phân công `Staff` phụ trách từng sự kiện.
+- **Quản lý Dịch vụ & Hệ thống:** CRUD gói sự kiện, hạng mục lẻ, mã giảm giá (Voucher), tài khoản người dùng và theo dõi đánh giá khách hàng.
+
+---
+
+## 🛠️ Công nghệ sử dụng
+
+| Thành phần             | Công nghệ / Thư viện                                                                 |
+| :--------------------- | :----------------------------------------------------------------------------------- |
+| **Frontend (Mobile)**  | Flutter & Dart (`dio`, `provider`, `shared_preferences`, `google_fonts`, `fl_chart`) |
+| **Backend (REST API)** | Node.js, Express.js (`jsonwebtoken`, `bcryptjs`, `@supabase/supabase-js`)            |
+| **Database & Storage** | Supabase (PostgreSQL, Supabase Storage)                                              |
+| **AI & Thanh toán**    | Google Gemini API (`@google/generative-ai`), PayOS VietQR (`@payos/node`)            |
+| **CI/CD**              | GitHub Actions (Tự động kiểm tra Backend, `flutter analyze`, build file `.apk`)      |
+
+---
+
+## 📂 Cấu trúc dự án (Monorepo)
 
 ```text
 eventify-ai-app/
-├── .gitignore
-├── README.md
+├── .github/workflows/
+│   └── ci-cd.yml             # Pipeline CI/CD tự động trên GitHub Actions
 ├── database/
-│   └── schema.sql          # PostgreSQL schema & seed data cho Supabase
-├── backend/                # Node.js + Express.js RESTful API
-└── frontend/               # Flutter + Dart Mobile App
+│   └── schema.sql            # Script khởi tạo bảng & dữ liệu mẫu trên Supabase
+├── backend/                  # Node.js + Express.js RESTful API
+│   ├── config/               # Cấu hình Supabase, Gemini AI, PayOS
+│   ├── controllers/          # Xử lý nghiệp vụ theo 3 role
+│   ├── middlewares/          # Xác thực JWT & kiểm tra phân quyền
+│   ├── routes/               # Định tuyến REST API
+│   ├── .env.example          # Mẫu biến môi trường
+│   └── server.js             # Entry point
+├── frontend/                 # Ứng dụng di động Flutter + Dart
+│   ├── lib/
+│   │   ├── config/           # API URL & Design System (Luxury Editorial Theme)
+│   │   ├── models/           # Data models
+│   │   ├── providers/        # State management
+│   │   ├── screens/          # Giao diện tách theo Customer / Staff / Admin
+│   │   └── services/         # Dio API Client & tích hợp dịch vụ
+│   └── pubspec.yaml
+├── docs/
+│   └── images/               # Ảnh chụp màn hình ứng dụng (Screenshots)
+└── README.md
 ```
 
-## 1. Thiết lập Database (Supabase)
+---
 
-1. Tạo một project mới trên [Supabase](https://supabase.com/).
-2. Mở **SQL Editor**, copy toàn bộ nội dung file `database/schema.sql` và chạy để tạo bảng + dữ liệu mẫu.
-3. Trong **Storage**, tạo một bucket công khai tên `eventify-media` (hoặc tên tương ứng với `SUPABASE_BUCKET` trong `.env`) để lưu ảnh gói sự kiện và avatar.
+## 📸 Giao diện ứng dụng (Screenshots)
 
-## 2. Chạy Backend (`backend/`)
-
-```bash
-cd backend
-cp .env.example .env
-# Điền đầy đủ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, JWT_SECRET, GEMINI_API_KEY, PAYOS_*
-npm install
-npm run dev
-```
-
-Server mặc định chạy tại `http://localhost:5000`. Kiểm tra nhanh bằng `GET http://localhost:5000/health`.
-
-## 3. Chạy Frontend (`frontend/`)
-
-1. Kiểm tra `frontend/lib/config/api_config.dart`:
-   - Android Emulator dùng `http://10.0.2.2:5000/api`
-   - iOS Simulator / Web dùng `http://localhost:5000/api`
-   - Thiết bị thật hoặc Production đổi sang IP LAN hoặc URL Render/Railway.
-2. Cài đặt dependencies và chạy ứng dụng:
-
-```bash
-cd frontend
-flutter pub get
-flutter run
-```
-
-## 4. CI/CD (GitHub Actions)
-
-Workflow [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) tự động chạy khi `push` hoặc tạo `pull_request` vào nhánh `main`:
-- **Backend CI**: Kiểm tra cú pháp và smoke-test `/health`.
-- **Frontend CI**: Chạy `flutter analyze`, build `app-debug.apk` và đính kèm file `.apk` trong mục **Artifacts** của GitHub Actions.
-- **Backend CD**: Tự động gọi Deploy Hook khi push lên `main`. Để kích hoạt, vào **GitHub Repo → Settings → Secrets and variables → Actions** và thêm secret `RENDER_DEPLOY_HOOK_URL`.
-
+| Trang chủ | AI Gợi ý | Điều phối (Staff) | Admin Command Center |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/home.jpg" width="200" alt="Trang chủ"/> | <img src="docs/images/ai-suggest.jpg" width="200" alt="AI Gợi ý"/> | <img src="docs/images/staff-schedule.jpg" width="200" alt="Staff Schedule"/> | <img src="docs/images/admin-dashboard.jpg" width="200" alt="Admin Dashboard"/> |

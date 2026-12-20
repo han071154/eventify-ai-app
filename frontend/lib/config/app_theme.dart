@@ -1,146 +1,218 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Customer: Indigo - Violet + Gold
-  static const Color customerPrimary = Color(0xFF4F46E5);
-  static const Color customerViolet = Color(0xFF7C3AED);
-  static const Color goldAccent = Color(0xFFF59E0B);
-  static const LinearGradient customerGradient = LinearGradient(
-    colors: [customerPrimary, customerViolet],
+  // Luxury Editorial Base Tokens
+  static const Color creamBg = Color(0xFFFAF9F6);
+  static const Color cardSurface = Color(0xFFFFFFFF);
+  static const Color stoneBorder = Color(0xFFE7E5E4);
+  static const Color charcoal = Color(0xFF18181B);
+  static const Color charcoalSoft = Color(0xFF27272A);
+  static const Color warmGray = Color(0xFF71717A);
+  static const Color mutedIcon = Color(0xFFA1A1AA);
+
+  // Role Accents
+  static const Color champagneGold = Color(0xFFC5A059);
+  static const Color champagneBright = Color(0xFFE5C17B);
+  static const Color adminGold = Color(0xFFD4AF37);
+  static const Color forestGreen = Color(0xFF15803D);
+  static const Color creamYellow = Color(0xFFFEFCE8);
+
+  // Aliases for clean migration
+  static const Color primaryColor = charcoal;
+  static const Color customerPrimary = charcoal;
+  static const Color customerViolet = champagneGold;
+  static const Color goldAccent = champagneGold;
+  static const Color staffPrimary = forestGreen;
+  static const Color staffEmerald = Color(0xFF166534);
+  static const Color adminNavy = charcoal;
+  static const Color adminSlate = charcoalSoft;
+  static const Color adminBlue = adminGold;
+
+  static const LinearGradient editorialDarkGradient = LinearGradient(
+    colors: [charcoal, charcoalSoft],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  // Staff: Teal - Emerald
-  static const Color staffPrimary = Color(0xFF0D9488);
-  static const Color staffEmerald = Color(0xFF059669);
   static const LinearGradient staffGradient = LinearGradient(
-    colors: [staffPrimary, staffEmerald],
+    colors: [Color(0xFF14532D), forestGreen],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  // Admin: Slate Navy + Blue
-  static const Color adminNavy = Color(0xFF0F172A);
-  static const Color adminSlate = Color(0xFF1E293B);
-  static const Color adminBlue = Color(0xFF3B82F6);
-  static const LinearGradient adminGradient = LinearGradient(
-    colors: [adminNavy, adminSlate],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
+  static const LinearGradient adminGradient = editorialDarkGradient;
+  static const LinearGradient primaryGradient = editorialDarkGradient;
+  static const LinearGradient customerGradient = editorialDarkGradient;
 
-  // Backward-compatible aliases
-  static const Color primaryColor = customerPrimary;
-  static const LinearGradient primaryGradient = customerGradient;
-
-  static ThemeData _buildLightTheme({
-    required Color seed,
-    required Color scaffoldBg,
-    Color secondary = goldAccent,
+  static TextStyle serifTitle({
+    double fontSize = 22,
+    Color color = charcoal,
+    FontWeight fontWeight = FontWeight.w700,
   }) {
+    return GoogleFonts.playfairDisplay(
+      fontSize: fontSize,
+      color: color,
+      fontWeight: fontWeight,
+      letterSpacing: -0.2,
+    );
+  }
+
+  static TextTheme _buildTextTheme(Color primaryText, Color secondaryText) {
+    final base = GoogleFonts.beVietnamProTextTheme();
+    return base.copyWith(
+      displayLarge: GoogleFonts.playfairDisplay(color: primaryText, fontWeight: FontWeight.w700),
+      displayMedium: GoogleFonts.playfairDisplay(color: primaryText, fontWeight: FontWeight.w700),
+      headlineLarge: GoogleFonts.playfairDisplay(color: primaryText, fontWeight: FontWeight.w700),
+      headlineMedium: GoogleFonts.playfairDisplay(color: primaryText, fontWeight: FontWeight.w700),
+      headlineSmall: GoogleFonts.playfairDisplay(color: primaryText, fontWeight: FontWeight.w600),
+      titleLarge: GoogleFonts.playfairDisplay(
+        color: primaryText,
+        fontWeight: FontWeight.w700,
+        fontSize: 20,
+      ),
+      titleMedium: GoogleFonts.beVietnamPro(color: primaryText, fontWeight: FontWeight.w600),
+      bodyLarge: GoogleFonts.beVietnamPro(color: primaryText),
+      bodyMedium: GoogleFonts.beVietnamPro(color: primaryText),
+      bodySmall: GoogleFonts.beVietnamPro(color: secondaryText),
+    );
+  }
+
+  static ThemeData _buildEditorialLight({required Color accent}) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: seed,
-        secondary: secondary,
-        brightness: Brightness.light,
+      scaffoldBackgroundColor: creamBg,
+      colorScheme: ColorScheme.light(
+        primary: charcoal,
+        onPrimary: Colors.white,
+        secondary: accent,
+        onSecondary: Colors.white,
+        surface: cardSurface,
+        onSurface: charcoal,
+        outline: stoneBorder,
+        primaryContainer: creamYellow,
+        onPrimaryContainer: charcoal,
       ),
-      scaffoldBackgroundColor: scaffoldBg,
+      textTheme: _buildTextTheme(charcoal, warmGray),
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: scaffoldBg,
-        foregroundColor: const Color(0xFF0F172A),
-        titleTextStyle: const TextStyle(
-          color: Color(0xFF0F172A),
-          fontSize: 20,
+        backgroundColor: creamBg,
+        foregroundColor: charcoal,
+        titleTextStyle: GoogleFonts.playfairDisplay(
+          color: charcoal,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: Colors.white,
+        color: cardSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFFE5E7EB), width: 1),
+          side: const BorderSide(color: stoneBorder, width: 1),
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: seed.withValues(alpha: 0.14),
-        elevation: 4,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      tabBarTheme: TabBarThemeData(
+        labelColor: charcoal,
+        unselectedLabelColor: warmGray,
+        indicatorColor: accent,
+        labelStyle: GoogleFonts.beVietnamPro(fontWeight: FontWeight.w700, fontSize: 13.5),
+        unselectedLabelStyle: GoogleFonts.beVietnamPro(fontWeight: FontWeight.w500, fontSize: 13.5),
+        dividerColor: stoneBorder,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: cardSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        labelStyle: GoogleFonts.beVietnamPro(color: warmGray, fontSize: 13.5),
+        hintStyle: GoogleFonts.beVietnamPro(color: mutedIcon, fontSize: 13.5),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: stoneBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: stoneBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: seed, width: 1.5),
+          borderSide: BorderSide(color: accent, width: 1.5),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: charcoal,
+          foregroundColor: champagneBright,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: GoogleFonts.beVietnamPro(fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: charcoal,
+          side: const BorderSide(color: stoneBorder, width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          textStyle: GoogleFonts.beVietnamPro(fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
-  static ThemeData lightTheme = _buildLightTheme(
-    seed: customerPrimary,
-    scaffoldBg: const Color(0xFFF8FAFC),
-  );
-
-  static ThemeData staffLightTheme = _buildLightTheme(
-    seed: staffPrimary,
-    scaffoldBg: const Color(0xFFF4F7F6),
-    secondary: staffEmerald,
-  );
-
-  static ThemeData adminLightTheme = _buildLightTheme(
-    seed: adminBlue,
-    scaffoldBg: const Color(0xFFF1F5F9),
-    secondary: adminBlue,
-  );
+  static ThemeData lightTheme = _buildEditorialLight(accent: champagneGold);
+  static ThemeData staffLightTheme = _buildEditorialLight(accent: forestGreen);
+  static ThemeData adminLightTheme = _buildEditorialLight(accent: adminGold);
 
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: customerPrimary,
-      secondary: goldAccent,
-      brightness: Brightness.dark,
+    scaffoldBackgroundColor: const Color(0xFF09090B),
+    colorScheme: const ColorScheme.dark(
+      primary: champagneGold,
+      onPrimary: charcoal,
+      secondary: champagneBright,
+      surface: Color(0xFF18181B),
+      onSurface: Color(0xFFFAFAFA),
+      outline: Color(0xFF27272A),
     ),
-    scaffoldBackgroundColor: const Color(0xFF0B1120),
-    appBarTheme: const AppBarTheme(
+    textTheme: _buildTextTheme(const Color(0xFFFAFAFA), const Color(0xFFA1A1AA)),
+    appBarTheme: AppBarTheme(
       centerTitle: false,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: Color(0xFF0B1120),
+      backgroundColor: const Color(0xFF09090B),
+      foregroundColor: const Color(0xFFFAFAFA),
+      titleTextStyle: GoogleFonts.playfairDisplay(
+        color: const Color(0xFFFAFAFA),
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+      ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: const Color(0xFF1E293B),
+      color: const Color(0xFF18181B),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF334155), width: 1),
+        side: const BorderSide(color: Color(0xFF27272A), width: 1),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF1E293B),
+      fillColor: const Color(0xFF18181B),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF334155)),
+        borderSide: const BorderSide(color: Color(0xFF27272A)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF27272A)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: champagneGold, width: 1.5),
       ),
     ),
   );

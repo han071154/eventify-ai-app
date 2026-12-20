@@ -54,6 +54,61 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _demoLogin(String email) async {
+    const demoPassword = 'Password@123';
+    _emailCtrl.text = email;
+    _passwordCtrl.text = demoPassword;
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.login(email, demoPassword);
+    if (!mounted) return;
+    if (ok) {
+      if (widget.popOnSuccess) Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.error ?? 'Đăng nhập demo thất bại')),
+      );
+    }
+  }
+
+  Widget _buildDemoButton({
+    required String label,
+    required String email,
+    required IconData icon,
+    required Color accent,
+    required bool isLoading,
+  }) {
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          side: BorderSide(color: accent.withValues(alpha: 0.45)),
+          backgroundColor: accent.withValues(alpha: 0.06),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        onPressed: isLoading ? null : () => _demoLogin(email),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: accent),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -160,6 +215,57 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Tiếp tục với Google',
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.creamYellow,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.champagneGold.withValues(alpha: 0.35)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'Đăng nhập nhanh Demo (Dành cho Nhà tuyển dụng)',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.charcoal,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            _buildDemoButton(
+                              label: 'Customer',
+                              email: 'khachhang@eventify.ai',
+                              icon: Icons.person_outline,
+                              accent: const Color(0xFF4F46E5),
+                              isLoading: auth.isLoading,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildDemoButton(
+                              label: 'Staff',
+                              email: 'staff1@eventify.ai',
+                              icon: Icons.assignment_ind_outlined,
+                              accent: AppTheme.forestGreen,
+                              isLoading: auth.isLoading,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildDemoButton(
+                              label: 'Admin',
+                              email: 'admin@eventify.ai',
+                              icon: Icons.admin_panel_settings_outlined,
+                              accent: AppTheme.charcoal,
+                              isLoading: auth.isLoading,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 18),

@@ -7,6 +7,23 @@ function generateOrderCode() {
   return Number(`${tsPart}${randPart}`);
 }
 
+function hasRealPayOS() {
+  const id = process.env.PAYOS_CLIENT_ID || '';
+  const key = process.env.PAYOS_API_KEY || '';
+  const checksum = process.env.PAYOS_CHECKSUM_KEY || '';
+  return (
+    Boolean(id && key && checksum) &&
+    !id.includes('your-payos') &&
+    !key.includes('your-payos') &&
+    !checksum.includes('your-payos')
+  );
+}
+
+function buildDemoVietQr(orderCode, amount, stage) {
+  const tag = stage === 'final' ? 'TatToan' : 'Coc';
+  return `00020101021238540010A000000727012400069704360110EVENTIFYAI0208QRIBFTTA5303704540${Math.round(amount)}5802VN62180814${tag} ${orderCode}`;
+}
+
 exports.createQrPayment = async (req, res, next) => {
   try {
     const { orderId } = req.body;
@@ -44,6 +61,7 @@ exports.createQrPayment = async (req, res, next) => {
         status: order.status,
         qrCode: isFinalStage ? order.final_qr_code : order.qr_code,
         checkoutUrl: isFinalStage ? order.final_checkout_url : order.checkout_url,
+        isDemo: !hasRealPayOS(),
       });
     }
 
@@ -51,28 +69,43 @@ exports.createQrPayment = async (req, res, next) => {
       ? Number(order.final_order_code || generateOrderCode())
       : Number(order.order_code);
 
-    const payos = getPayOS();
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
-    const paymentData = {
-      orderCode: targetOrderCode,
-      amount: Math.max(2000, payableAmount),
-      description: isFinalStage ? `TatToan ${targetOrderCode}` : `Coc ${targetOrderCode}`,
-      returnUrl: `${clientUrl}/payment-success?orderId=${order.id}`,
-      cancelUrl: `${clientUrl}/payment-cancel?orderId=${order.id}`,
-    };
+    let qrCode = null;
+    let checkoutUrl = null;
+    let isDemo = false;
 
-    const paymentLinkRes = await payos.createPaymentLink(paymentData);
+    if (hasRealPayOS()) {
+      try {
+        const payos = getPayOS();
+        const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+        const paymentLinkRes = await payos.createPaymentLink({
+          orderCode: targetOrderCode,
+          amount: Math.max(2000, payableAmount),
+          description: isFinalStage ? `TatToan ${targetOrderCode}` : `Coc ${targetOrderCode}`,
+          returnUrl: `${clientUrl}/payment-success?orderId=${order.id}`,
+          cancelUrl: `${clientUrl}/payment-cancel?orderId=${order.id}`,
+        });
+        qrCode = paymentLinkRes.qrCode;
+        checkoutUrl = paymentLinkRes.checkoutUrl;
+      } catch (payosErr) {
+        console.warn('[PayOS Fallback -> Demo QR]:', payosErr.message);
+        qrCode = buildDemoVietQr(targetOrderCode, payableAmount, isFinalStage ? 'final' : 'deposit');
+        isDemo = true;
+      }
+    } else {
+      qrCode = buildDemoVietQr(targetOrderCode, payableAmount, isFinalStage ? 'final' : 'deposit');
+      isDemo = true;
+    }
 
     const updateFields = isFinalStage
       ? {
           final_order_code: targetOrderCode,
-          final_qr_code: paymentLinkRes.qrCode,
-          final_checkout_url: paymentLinkRes.checkoutUrl,
+          final_qr_code: qrCode,
+          final_checkout_url: checkoutUrl,
           updated_at: new Date().toISOString(),
         }
       : {
-          qr_code: paymentLinkRes.qrCode,
-          checkout_url: paymentLinkRes.checkoutUrl,
+          qr_code: qrCode,
+          checkout_url: checkoutUrl,
           updated_at: new Date().toISOString(),
         };
 
@@ -84,8 +117,71 @@ exports.createQrPayment = async (req, res, next) => {
       amount: payableAmount,
       stage: isFinalStage ? 'final' : 'deposit',
       status: order.status,
-      qrCode: paymentLinkRes.qrCode,
-      checkoutUrl: paymentLinkRes.checkoutUrl,
+      qrCode,
+      checkoutUrl,
+      isDemo,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// POST /api/payments/demo-confirm/:orderId - Giả lập thanh toán thành công (Demo CV/Portfolio)
+exports.demoConfirmPayment = async (req, res, next) => {
+  try {
+    const supabase = getSupabase();
+    const { data: order, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', req.params.orderId)
+      .single();
+
+    if (error || !order) {
+      return res.status(404).json({ message: 'Không tìm thấy đơn hàng.' });
+    }
+    if (order.user_id !== req.user.id && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Bạn không có quyền xác nhận đơn hàng này.' });
+    }
+
+    const total = Number(order.total_amount || 0);
+    const isFinalStage = order.status === 'waiting_final_payment';
+    const isFull = order.payment_type === 'full_100';
+
+    let updates;
+    if (isFinalStage || isFull) {
+      updates = {
+        paid_amount: total,
+        remaining_amount: 0,
+        status: 'completed',
+        progress_step: Math.max(Number(order.progress_step || 0), isFinalStage ? 5 : 0),
+        updated_at: new Date().toISOString(),
+      };
+    } else {
+      const deposit = Number(order.deposit_amount || Math.round(total * 0.3));
+      updates = {
+        paid_amount: deposit,
+        remaining_amount: Math.max(0, total - deposit),
+        status: 'deposited',
+        updated_at: new Date().toISOString(),
+      };
+    }
+
+    const { data: updated, error: updErr } = await supabase
+      .from('orders')
+      .update(updates)
+      .eq('id', order.id)
+      .select()
+      .single();
+
+    if (updErr) throw updErr;
+    return res.json({
+      message:
+        updated.status === 'completed'
+          ? 'Giả lập tất toán thành công!'
+          : 'Giả lập đặt cọc 30% thành công!',
+      status: updated.status,
+      paidAmount: Number(updated.paid_amount || 0),
+      remainingAmount: Number(updated.remaining_amount || 0),
     });
   } catch (err) {
     return next(err);
@@ -101,7 +197,6 @@ exports.handleWebhook = async (req, res) => {
       const supabase = getSupabase();
       const code = Number(webhookData.orderCode);
 
-      // Kiểm tra xem đây là mã thanh toán cọc (order_code) hay tất toán (final_order_code)
       const { data: depositOrder } = await supabase
         .from('orders')
         .select('id, total_amount, deposit_amount, payment_type')
@@ -171,11 +266,9 @@ exports.getPaymentStatus = async (req, res, next) => {
     let paidAmount = Number(order.paid_amount || 0);
     let remainingAmount = Number(order.remaining_amount || 0);
 
-    // Đồng bộ trực tiếp với PayOS nếu đang chờ cọc hoặc chờ tất toán
     if (
       (currentStatus === 'pending_deposit' || currentStatus === 'waiting_final_payment') &&
-      process.env.PAYOS_CLIENT_ID &&
-      process.env.PAYOS_CLIENT_ID !== 'your-payos-client-id'
+      hasRealPayOS()
     ) {
       try {
         const payos = getPayOS();
@@ -208,9 +301,7 @@ exports.getPaymentStatus = async (req, res, next) => {
               .eq('id', order.id);
           }
         }
-      } catch (_) {
-        // Bỏ qua nếu chưa có giao dịch
-      }
+      } catch (_) {}
     }
 
     return res.json({

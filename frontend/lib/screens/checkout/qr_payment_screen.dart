@@ -74,12 +74,16 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
     } catch (_) {}
   }
 
-  Future<void> _confirmFinalDev() async {
+  Future<void> _demoConfirm() async {
     setState(() => _isConfirming = true);
     try {
-      await _paymentService.confirmFinalPayment(widget.payment.orderId);
+      final nextStatus = await _paymentService.demoConfirmPayment(widget.payment.orderId);
       if (!mounted) return;
-      setState(() => _status = 'completed');
+      setState(() {
+        _status = nextStatus.isNotEmpty
+            ? nextStatus
+            : (_isFinalStage ? 'completed' : 'deposited');
+      });
       _pollTimer?.cancel();
       _countdownTimer?.cancel();
     } catch (e) {
@@ -183,6 +187,32 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
                     ),
                   ),
                 ),
+                if (widget.payment.isDemo) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.45)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.science_outlined, size: 15, color: Color(0xFFB45309)),
+                        SizedBox(width: 6),
+                        Text(
+                          'Chế độ Demo VietQR (không trừ tiền thật)',
+                          style: TextStyle(
+                            color: Color(0xFF92400E),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 RepaintBoundary(
                   key: _qrBoundaryKey,
@@ -246,13 +276,37 @@ class _QrPaymentScreenState extends State<QrPaymentScreen> {
                     ),
                   ],
                 ),
-                if (_isFinalStage) ...[
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: _isConfirming ? null : _confirmFinalDev,
-                    child: Text(_isConfirming
-                        ? 'Đang xác nhận...'
-                        : 'Xác nhận đã chuyển khoản tất toán'),
+                if (widget.payment.isDemo || _isFinalStage) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.charcoal,
+                        foregroundColor: const Color(0xFFE5C17B),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _isConfirming ? null : _demoConfirm,
+                      icon: _isConfirming
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFFE5C17B),
+                              ),
+                            )
+                          : const Icon(Icons.verified_outlined, size: 18),
+                      label: Text(
+                        _isConfirming
+                            ? 'Đang xác nhận...'
+                            : 'Giả lập thanh toán thành công (Demo)',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                 ],
               ],
